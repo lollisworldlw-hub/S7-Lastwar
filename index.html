@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>S7-Lastwar</title>
+<style>
+:root{
+  --bg:#0e1116;--panel:#161b22;--panel2:#1d232c;--line:#2a313c;
+  --text:#e9edf2;--muted:#8d97a5;--accent:#e0b44c;
+  --a:#338ced;--b:#e76624;--good:#3fb950;--bad:#f0605d;
+  --r:10px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+header{position:sticky;top:0;z-index:5;background:rgba(14,17,22,.96);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+.top{display:flex;align-items:center;gap:12px;padding:12px 16px 8px;max-width:1100px;margin:0 auto}
+.logo{font-weight:800;letter-spacing:.06em;font-size:18px}
+.logo span{color:var(--accent)}
+.upd{margin-left:auto;color:var(--muted);font-size:12px}
+nav{display:flex;gap:4px;padding:0 12px;max-width:1100px;margin:0 auto;overflow-x:auto}
+nav button{flex:none;background:none;border:0;color:var(--muted);padding:10px 12px;font:600 14px system-ui;border-bottom:2px solid transparent;cursor:pointer}
+nav button.on{color:var(--text);border-color:var(--accent)}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h2{font-size:16px;margin:0 0 12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:6px 12px;font:600 13px system-ui;cursor:pointer}
+.chip.on{background:var(--accent);color:#111;border-color:var(--accent)}
+.chip small{opacity:.7;font-weight:500}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.tile .k{color:var(--muted);font-size:12px}
+.tile .v{font-size:20px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.tile .s{color:var(--muted);font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+select,input{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:14px system-ui}
+input[type=search]{flex:1;min-width:160px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:var(--panel2);color:var(--muted);border:0;padding:8px 12px;font:600 13px system-ui;cursor:pointer}
+.seg button.on{background:var(--accent);color:#111}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-size:12px;font-weight:600;position:sticky;top:0;background:var(--panel)}
+th.sort{cursor:pointer}th.sort.on{color:var(--accent)}
+td.n,th.n{text-align:right}
+td.rk{color:var(--muted);width:36px}
+td.nm{max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.tag{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12px;font-weight:600}
+.tag.me{border-color:var(--accent);color:var(--accent)}
+.mut{color:var(--muted)}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end;margin-bottom:12px}
+.vs .mid{color:var(--muted);font-weight:800;padding-bottom:10px}
+.vs label{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+.vs select{width:100%}
+.side-a{border-left:3px solid var(--a);padding-left:8px}
+.side-b{border-left:3px solid var(--b);padding-left:8px}
+.cmp td.a{color:var(--text)}
+.cmp th.ca{color:var(--a)}.cmp th.cb{color:var(--b)}
+.cmp td.d{font-weight:700;text-align:center}
+.cmp tr.tot td{font-weight:700;border-top:2px solid var(--line);background:var(--panel2)}
+.note{color:var(--muted);font-size:12px;margin:8px 0 0}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto}
+.tip{position:absolute;pointer-events:none;background:#0b0e12;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;display:none;white-space:nowrap;z-index:3}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-bottom:6px}
+.bar{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+footer{max-width:1100px;margin:0 auto;padding:8px 16px 40px;color:var(--muted);font-size:12px}
+.hidden{display:none}
+@media (max-width:600px){main{padding:12px}.tile .v{font-size:17px}td,th{padding:6px 6px}td.nm{max-width:120px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><div class="logo">S7<span>-</span>LASTWAR</div><div class="upd" id="upd"></div></div>
+  <nav id="nav">
+    <button data-v="servers" class="on">Servers</button>
+    <button data-v="alliances">Alliance vs Alliance</button>
+    <button data-v="svs">Server vs Server</button>
+  </nav>
+</header>
+<main>
+  <section id="v-servers"></section>
+  <section id="v-alliances" class="hidden"></section>
+  <section id="v-svs" class="hidden"></section>
+</main>
+<footer id="foot"></footer>
+<script>
+fetch('data.json').then(r=>r.json()).then(D=>{
+const S = D.servers, P = D.players, A = D.alliances;
+const HOME = '776', HOME_TAG = 'ZpA';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = (n, d=1) => n==null ? '—' : n>=1e9 ? (n/1e9).toFixed(2)+'B' : n>=1e6 ? (n/1e6).toFixed(d)+'M' : n>=1e3 ? (n/1e3).toFixed(0)+'K' : String(n);
+const full = n => n==null ? '—' : n.toLocaleString('en-US');
+const sum = a => a.reduce((x,y)=>x+(y||0),0);
+const diffCell = (d, dd=1) => d==null ? '<td class="d mut">—</td>' : `<td class="d ${d>0?'pos':d<0?'neg':'mut'}">${d>0?'▲ +':d<0?'▼ −':''}${fmt(Math.abs(d),dd)}</td>`;
+const tag = (t, s) => `<span class="tag${s===HOME&&t===HOME_TAG?' me':''}">${esc(t)}</span>`;
+const METRICS = {h:'THP', k:'Kills', p:'Power'};
+
+$('#upd').textContent = 'Data: ' + D.updated;
+$('#foot').innerHTML = `Source: lastrank.fun server rankings (top ~200 by Total Hero Power per server), pulled ${D.updated}. Kills and Power show "—" when a player is outside that server's kills/power leaderboard on the source. Strongest hero isn't published by the source, so it isn't shown.`;
+
+// ---------- tabs ----------
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x===b));
+  ['servers','alliances','svs'].forEach(v => $('#v-'+v).classList.toggle('hidden', v!==b.dataset.v));
+  window.scrollTo(0,0);
+});
+
+// ---------- server stats ----------
+function stats(s){
+  const pl = P[s], al = A[s].slice(0,10);
+  return {
+    thp200: sum(pl.map(p=>p.h)), thp100: sum(pl.slice(0,100).map(p=>p.h)), thp10: sum(pl.slice(0,10).map(p=>p.h)),
+    avg: sum(pl.map(p=>p.h))/pl.length, top: pl[0],
+    over250: pl.filter(p=>p.h>=250e6).length, over200: pl.filter(p=>p.h>=200e6).length,
+    apow: sum(al.map(a=>a.p)), akill: sum(al.map(a=>a.k)), topA: A[s][0], n: pl.length
+  };
+}
+const ST = Object.fromEntries(S.map(s=>[s, stats(s)]));
+
+// ---------- SERVERS VIEW ----------
+const sv = {s: HOME, al: 'all', q: '', sort: 'h'};
+function renderServers(){
+  const st = ST[sv.s];
+  const tags = [...new Set(P[sv.s].map(p=>p.a))];
+  const topTags = A[sv.s].slice(0,10).map(a=>a.t).filter(t=>tags.includes(t));
+  let rows = P[sv.s].map((p,i)=>({...p, rk:i+1}));
+  if (sv.al!=='all') rows = rows.filter(p=>p.a===sv.al);
+  if (sv.q) rows = rows.filter(p=>p.n.toLowerCase().includes(sv.q.toLowerCase()));
+  if (sv.sort!=='h') rows = [...rows].sort((x,y)=>(y[sv.sort]??-1)-(x[sv.sort]??-1));
+  const th = (k,l) => `<th class="n sort${sv.sort===k?' on':''}" data-k="${k}">${l}${sv.sort===k?' ▼':''}</th>`;
+  $('#v-servers').innerHTML = `
+    <div class="chips">${S.map(s=>`<button class="chip${s===sv.s?' on':''}" data-s="${s}">#${s}</button>`).join('')}</div>
+    <div class="tiles">
+      <div class="tile"><div class="k">Top ${st.n} THP total</div><div class="v">${fmt(st.thp200)}</div><div class="s">avg ${fmt(st.avg)} per player</div></div>
+      <div class="tile"><div class="k">#1 player</div><div class="v">${fmt(st.top.h)}</div><div class="s">${esc(st.top.n)} [${esc(st.top.a)}]</div></div>
+      <div class="tile"><div class="k">Players ≥ 250M THP</div><div class="v">${st.over250}</div><div class="s">${st.over200} at ≥ 200M</div></div>
+      <div class="tile"><div class="k">Top alliance</div><div class="v">${esc(st.topA.t)}</div><div class="s">${fmt(st.topA.p)} power · ${fmt(st.topA.k)} kills</div></div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <input type="search" id="sq" placeholder="Search player…" value="${esc(sv.q)}">
+        <select id="sal"><option value="all">All alliances</option>${topTags.concat(tags.filter(t=>!topTags.includes(t))).map(t=>`<option${t===sv.al?' selected':''}>${esc(t)}</option>`).join('')}</select>
+      </div>
+      <div class="tw"><table>
+        <thead><tr><th>#</th><th>Player</th><th>Alliance</th>${th('h','THP')}${th('k','Kills')}${th('p','Power')}<th>Role</th></tr></thead>
+        <tbody>${rows.map(p=>`<tr><td class="rk">${p.rk}</td><td class="nm" title="${esc(p.n)}">${esc(p.n)}</td><td>${tag(p.a, sv.s)}</td><td class="n" title="${full(p.h)}">${fmt(p.h,2)}</td><td class="n" title="${full(p.k)}">${fmt(p.k)}</td><td class="n" title="${full(p.p)}">${fmt(p.p)}</td><td class="mut">${p.r||'—'}${p.lv?' · '+p.lv:''}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">No players match.</td></tr>'}</tbody>
+      </table></div>
+      <p class="note"># = rank by THP on the server. Hover/tap a number for the exact value.</p>
+    </div>
+    <div class="card"><h2>Top alliances on #${sv.s}</h2><div class="tw"><table>
+      <thead><tr><th>#</th><th>Alliance</th><th class="n">Power</th><th></th><th class="n">Kills</th><th class="n">In top ${st.n}</th><th class="n">Their THP</th></tr></thead>
+      <tbody>${A[sv.s].slice(0,10).map((a,i)=>{const m=P[sv.s].filter(p=>p.a===a.t);return `<tr><td class="rk">${i+1}</td><td>${tag(a.t, sv.s)}</td><td class="n">${fmt(a.p,2)}</td><td><div class="bar"><i style="width:${(a.p/A[sv.s][0].p*100).toFixed(1)}%"></i></div></td><td class="n">${fmt(a.k)}</td><td class="n">${m.length}</td><td class="n">${fmt(sum(m.map(p=>p.h)))}</td></tr>`}).join('')}</tbody>
+    </table></div></div>`;
+  $('#v-servers').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{sv.s=c.dataset.s;sv.al='all';sv.q='';renderServers();});
+  $('#sal').onchange=e=>{sv.al=e.target.value;renderServers();};
+  const q=$('#sq'); q.oninput=e=>{sv.q=e.target.value;renderServers();const n=$('#sq');n.focus();n.setSelectionRange(n.value.length,n.value.length);};
+  $('#v-servers').querySelectorAll('th.sort').forEach(t=>t.onclick=()=>{sv.sort=t.dataset.k;renderServers();});
+}
+
+// ---------- ALLIANCE VS ALLIANCE ----------
+const av = {as: HOME, a: HOME_TAG, bs: S[1], b: A[S[1]][0].t, m: 'h'};
+function allianceOpts(s, sel){ return A[s].slice(0,10).map((a,i)=>`<option value="${esc(a.t)}"${a.t===sel?' selected':''}>${i+1}. ${esc(a.t)} — ${fmt(a.p)}</option>`).join(''); }
+function serverOpts(sel){ return S.map(s=>`<option value="${s}"${s===sel?' selected':''}>Server #${s}</option>`).join(''); }
+function renderAlliances(){
+  const m = av.m;
+  const pick = (s,t) => P[s].filter(p=>p.a===t).sort((x,y)=>(y[m]??-1)-(x[m]??-1));
+  const L = pick(av.as, av.a), R = pick(av.bs, av.b);
+  const n = Math.max(L.length, R.length);
+  const ia = A[av.as].find(x=>x.t===av.a), ib = A[av.bs].find(x=>x.t===av.b);
+  let body = '';
+  for (let i=0;i<n;i++){
+    const l=L[i], r=R[i];
+    const d = (l&&r&&l[m]!=null&&r[m]!=null) ? l[m]-r[m] : null;
+    body += `<tr><td class="rk">${i+1}</td><td class="nm" title="${l?esc(l.n):''}">${l?esc(l.n):''}</td><td class="n" title="${l?full(l[m]):''}">${l?fmt(l[m],2):''}</td>${diffCell(d,2)}<td class="n" title="${r?full(r[m]):''}">${r?fmt(r[m],2):''}</td><td class="nm" title="${r?esc(r.n):''}">${r?esc(r.n):''}</td></tr>`;
+  }
+  const tl = sum(L.map(p=>p[m])), tr = sum(R.map(p=>p[m]));
+  const k = Math.min(L.length, R.length);
+  const ml = sum(L.slice(0,k).map(p=>p[m])), mr = sum(R.slice(0,k).map(p=>p[m]));
+  $('#v-alliances').innerHTML = `
+    <div class="card">
+      <div class="vs">
+        <div class="side-a"><label>Alliance A</label><select id="as">${serverOpts(av.as)}</select><div style="height:6px"></div><select id="aa">${allianceOpts(av.as, av.a)}</select></div>
+        <div class="mid">VS</div>
+        <div class="side-b"><label>Alliance B</label><select id="bs">${serverOpts(av.bs)}</select><div style="height:6px"></div><select id="ba">${allianceOpts(av.bs, av.b)}</select></div>
+      </div>
+      <div class="row"><span class="mut">Compare by</span><div class="seg">${Object.entries(METRICS).map(([k,l])=>`<button data-m="${k}" class="${k===m?'on':''}">${l}</button>`).join('')}</div></div>
+    </div>
+    <div class="tiles">
+      <div class="tile side-a"><div class="k">${esc(av.a)} #${av.as} · alliance power</div><div class="v">${fmt(ia&&ia.p)}</div><div class="s">${fmt(ia&&ia.k)} kills · ${L.length} in top 200</div></div>
+      <div class="tile side-b"><div class="k">${esc(av.b)} #${av.bs} · alliance power</div><div class="v">${fmt(ib&&ib.p)}</div><div class="s">${fmt(ib&&ib.k)} kills · ${R.length} in top 200</div></div>
+      <div class="tile"><div class="k">Head-to-head ${METRICS[m]} (top ${k} each)</div><div class="v ${ml-mr>=0?'pos':'neg'}">${ml-mr>=0?'+':'−'}${fmt(Math.abs(ml-mr))}</div><div class="s">${esc(av.a)} ${fmt(ml)} vs ${esc(av.b)} ${fmt(mr)}</div></div>
+    </div>
+    <div class="card"><div class="tw"><table class="cmp">
+      <thead><tr><th>#</th><th class="ca">${esc(av.a)} · #${av.as}</th><th class="n ca">${METRICS[m]}</th><th style="text-align:center">Diff (A − B)</th><th class="n cb">${METRICS[m]}</th><th class="cb">${esc(av.b)} · #${av.bs}</th></tr></thead>
+      <tbody>${body || '<tr><td colspan="6" class="mut">Neither alliance has players in their server\'s top 200.</td></tr>'}
+      <tr class="tot"><td></td><td>Total (${L.length})</td><td class="n">${fmt(tl)}</td>${diffCell(tl-tr)}<td class="n">${fmt(tr)}</td><td>Total (${R.length})</td></tr></tbody>
+    </table></div>
+    <p class="note">Players are listed strongest to weakest by the chosen stat and paired line by line. Only members who appear in their server's top-200 THP list are included${m!=='h'?'; players with no published '+METRICS[m].toLowerCase()+' sort to the bottom':''}.</p></div>`;
+  $('#as').onchange=e=>{av.as=e.target.value;av.a=A[av.as][0].t;renderAlliances();};
+  $('#bs').onchange=e=>{av.bs=e.target.value;av.b=A[av.bs][0].t;renderAlliances();};
+  $('#aa').onchange=e=>{av.a=e.target.value;renderAlliances();};
+  $('#ba').onchange=e=>{av.b=e.target.value;renderAlliances();};
+  $('#v-alliances').querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{av.m=b.dataset.m;renderAlliances();});
+}
+
+// ---------- SERVER VS SERVER ----------
+const ss = {a: HOME, b: S[1]};
+function lineChart(a, b){
+  const W=720,H=260,pl=48,pr=12,pt=10,pb=26;
+  const ya=P[a].map(p=>p.h), yb=P[b].map(p=>p.h);
+  const n=Math.max(ya.length,yb.length), max=Math.max(ya[0],yb[0])*1.05, min=Math.min(ya.at(-1),yb.at(-1))*0.9;
+  const x=i=>pl+(i/(n-1))*(W-pl-pr), y=v=>pt+(1-(v-min)/(max-min))*(H-pt-pb);
+  const path=arr=>arr.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)).join('');
+  let grid='';
+  const step=(max-min)>300e6?100e6:50e6;
+  for(let v=Math.ceil(min/step)*step; v<=max; v+=step) grid+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#2a313c"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" fill="#8d97a5" font-size="11">${v/1e6}M</text>`;
+  [1,50,100,150,200].forEach(r=>{if(r<=n)grid+=`<text x="${x(r-1)}" y="${H-8}" text-anchor="middle" fill="#8d97a5" font-size="11">${r}</text>`});
+  return `<div class="legend"><span><i class="sw" style="background:var(--a)"></i>#${a}</span><span><i class="sw" style="background:var(--b)"></i>#${b}</span><span>THP by player rank</span></div>
+  <div class="chart" id="lc"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="THP by rank, server ${a} vs ${b}">${grid}
+  <path d="${path(yb)}" fill="none" stroke="var(--b)" stroke-width="2"/><path d="${path(ya)}" fill="none" stroke="var(--a)" stroke-width="2"/>
+  <line id="cx" y1="${pt}" y2="${H-pb}" stroke="#8d97a5" stroke-dasharray="3 3" visibility="hidden"/>
+  <circle id="da" r="4" fill="var(--a)" stroke="#161b22" stroke-width="2" visibility="hidden"/><circle id="db" r="4" fill="var(--b)" stroke="#161b22" stroke-width="2" visibility="hidden"/>
+  <rect x="${pl}" y="${pt}" width="${W-pl-pr}" height="${H-pt-pb}" fill="transparent" id="hit"/></svg><div class="tip" id="tip"></div></div>
+  <script type="text/plain" id="lcmeta">${JSON.stringify({W,pl,pr,n})}<\/script>`;
+}
+function wireChart(a,b){
+  const svg=$('#lc svg'), tip=$('#tip'), hit=$('#hit');
+  const {W,pl,pr,n}=JSON.parse($('#lcmeta').textContent);
+  const ya=P[a], yb=P[b];
+  const H=260,pt=10,pb=26, max=Math.max(ya[0].h,yb[0].h)*1.05, min=Math.min(ya.at(-1).h,yb.at(-1).h)*0.9;
+  const y=v=>pt+(1-(v-min)/(max-min))*(H-pt-pb);
+  const move=ev=>{
+    const r=svg.getBoundingClientRect(), sx=(ev.clientX-r.left)*(W/r.width);
+    const i=Math.max(0,Math.min(n-1,Math.round((sx-pl)/(W-pl-pr)*(n-1))));
+    const xx=pl+i/(n-1)*(W-pl-pr);
+    $('#cx').setAttribute('x1',xx);$('#cx').setAttribute('x2',xx);$('#cx').setAttribute('visibility','visible');
+    [['#da',ya[i]],['#db',yb[i]]].forEach(([id,p])=>{const c=$(id);if(p){c.setAttribute('cx',xx);c.setAttribute('cy',y(p.h));c.setAttribute('visibility','visible')}else c.setAttribute('visibility','hidden')});
+    const d=(ya[i]&&yb[i])?ya[i].h-yb[i].h:null;
+    tip.innerHTML=`<b>Rank ${i+1}</b><br><i class="sw" style="background:var(--a)"></i>#${a}: ${ya[i]?fmt(ya[i].h,2)+' · '+esc(ya[i].n):'—'}<br><i class="sw" style="background:var(--b)"></i>#${b}: ${yb[i]?fmt(yb[i].h,2)+' · '+esc(yb[i].n):'—'}${d!=null?`<br>Diff: <span class="${d>=0?'pos':'neg'}">${d>=0?'+':'−'}${fmt(Math.abs(d),2)}</span>`:''}`;
+    tip.style.display='block';
+    const px=(xx/W)*r.width; tip.style.left=Math.min(px+12, r.width-tip.offsetWidth-4)+'px'; tip.style.top='8px';
+  };
+  hit.addEventListener('pointermove',move); hit.addEventListener('pointerdown',move);
+  hit.addEventListener('pointerleave',()=>{tip.style.display='none';['#cx','#da','#db'].forEach(i=>$(i).setAttribute('visibility','hidden'))});
+}
+function renderSvs(){
+  const a=ss.a,b=ss.b, sa=ST[a], sb=ST[b];
+  const line=(k,l,va,vb,f=fmt)=>{const d=va-vb;return `<tr><td>${l}</td><td class="n">${f(va)}</td>${diffCell(d)}<td class="n">${f(vb)}</td></tr>`};
+  const brackets=[[1,10],[11,25],[26,50],[51,100],[101,150],[151,200]];
+  const rk=[...S].sort((x,y)=>ST[y].thp200-ST[x].thp200);
+  let rows='';
+  const n=Math.max(P[a].length,P[b].length);
+  for(let i=0;i<n;i++){const l=P[a][i],r=P[b][i];rows+=`<tr><td class="rk">${i+1}</td><td class="nm">${l?esc(l.n)+' '+tag(l.a,a):''}</td><td class="n">${l?fmt(l.h,2):''}</td>${diffCell(l&&r?l.h-r.h:null,2)}<td class="n">${r?fmt(r.h,2):''}</td><td class="nm">${r?tag(r.a,b)+' '+esc(r.n):''}</td></tr>`;}
+  $('#v-svs').innerHTML=`
+    <div class="card"><div class="vs">
+      <div class="side-a"><label>Server A</label><select id="sa">${serverOpts(a)}</select></div><div class="mid">VS</div>
+      <div class="side-b"><label>Server B</label><select id="sb">${serverOpts(b)}</select></div></div></div>
+    <div class="card"><h2>Head to head</h2><div class="tw"><table class="cmp">
+      <thead><tr><th>Stat</th><th class="n ca">#${a}</th><th style="text-align:center">Diff (A − B)</th><th class="n cb">#${b}</th></tr></thead><tbody>
+      ${line(0,'Top 200 THP total',sa.thp200,sb.thp200)}
+      ${line(0,'Top 100 THP total',sa.thp100,sb.thp100)}
+      ${line(0,'Top 10 THP total',sa.thp10,sb.thp10)}
+      ${line(0,'Average THP (top 200)',sa.avg,sb.avg)}
+      ${line(0,'#1 player THP',sa.top.h,sb.top.h)}
+      ${line(0,'Players ≥ 250M THP',sa.over250,sb.over250,String)}
+      ${line(0,'Players ≥ 200M THP',sa.over200,sb.over200,String)}
+      ${line(0,'Top 10 alliances power',sa.apow,sb.apow)}
+      ${line(0,'Top 10 alliances kills',sa.akill,sb.akill)}
+      ${brackets.map(([f,t])=>line(0,`Ranks ${f}–${t} THP`,sum(P[a].slice(f-1,t).map(p=>p.h)),sum(P[b].slice(f-1,t).map(p=>p.h)))).join('')}
+      </tbody></table></div></div>
+    <div class="card">${lineChart(a,b)}</div>
+    <div class="card"><h2>Rank by rank (THP)</h2><div class="tw"><table class="cmp">
+      <thead><tr><th>#</th><th class="ca">#${a}</th><th class="n ca">THP</th><th style="text-align:center">Diff</th><th class="n cb">THP</th><th class="cb">#${b}</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <div class="card"><h2>All 8 servers</h2><div class="tw"><table>
+      <thead><tr><th>#</th><th>Server</th><th class="n">Top 200 THP</th><th></th><th class="n">Top 10 THP</th><th class="n">≥250M</th><th class="n">Top-10 alliance power</th><th class="n">Kills</th><th>Top alliance</th></tr></thead>
+      <tbody>${rk.map((s,i)=>{const t=ST[s];return `<tr${s===HOME?' style="background:rgba(224,180,76,.08)"':''}><td class="rk">${i+1}</td><td><b>#${s}</b></td><td class="n">${fmt(t.thp200)}</td><td><div class="bar"><i style="width:${(t.thp200/ST[rk[0]].thp200*100).toFixed(1)}%"></i></div></td><td class="n">${fmt(t.thp10)}</td><td class="n">${t.over250}</td><td class="n">${fmt(t.apow)}</td><td class="n">${fmt(t.akill)}</td><td>${tag(t.topA.t,s)}</td></tr>`}).join('')}</tbody></table></div></div>`;
+  $('#sa').onchange=e=>{ss.a=e.target.value;renderSvs();};
+  $('#sb').onchange=e=>{ss.b=e.target.value;renderSvs();};
+  wireChart(a,b);
+}
+
+renderServers(); renderAlliances(); renderSvs();
+}).catch(e=>{document.querySelector('main').textContent='Could not load data: '+e});
+</script>
+</body>
+</html>
