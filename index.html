@@ -92,6 +92,7 @@ td.n .sub{margin-left:auto}
   td.nm{max-width:118px;overflow:hidden;text-overflow:ellipsis}
   table{font-size:13px}
   .wide{grid-column:1/-1}
+  .hh td:first-child{white-space:normal;font-size:12px;line-height:1.25}
   .vs{grid-template-columns:1fr;gap:10px}.vs .mid{display:none}
   .vs>div{display:grid;grid-template-columns:1fr 1.3fr;gap:6px}.vs label{grid-column:1/-1;margin:0}.vs>div>div{display:none}
   select,input{font-size:16px;min-height:44px}
@@ -213,6 +214,38 @@ function renderAlliances(){
   const tl = sum(L.map(p=>p[m])), tr = sum(R.map(p=>p[m]));
   const k = Math.min(L.length, R.length);
   const ml = sum(L.slice(0,k).map(p=>p[m])), mr = sum(R.slice(0,k).map(p=>p[m]));
+  // head-to-head (always by THP, independent of the Compare-by toggle)
+  const byH = (s,t) => P[s].filter(p=>p.a===t).sort((x,y)=>y.h-x.h);
+  const HL = byH(av.as, av.a), HR = byH(av.bs, av.b);
+  const rkA = A[av.as].findIndex(x=>x.t===av.a)+1, rkB = A[av.bs].findIndex(x=>x.t===av.b)+1;
+  const top = (arr,a,b) => sum(arr.slice(a,b).map(p=>p.h));
+  const kn = arr => arr.filter(p=>p.k!=null);
+  let wA=0,wB=0; for(let i=0;i<Math.min(HL.length,HR.length);i++){ if(HL[i].h>HR[i].h)wA++; else if(HR[i].h>HL[i].h)wB++; }
+  const hh = (l,va,vb,f=fmt,low=false) => { const d=(va==null||vb==null)?null:va-vb;
+    if (low && d!=null) return `<tr><td>${l}</td><td class="n">${f(va)}</td><td class="d ${d<0?'pos':d>0?'neg':'mut'}">${d===0?'=':d<0?'A higher':'B higher'}</td><td class="n">${f(vb)}</td></tr>`;
+    return `<tr><td>${l}</td><td class="n">${f(va)}</td>${diffCell(d)}<td class="n">${f(vb)}</td></tr>`; };
+  const I = String, rk = v => v ? '#'+v : '—';
+  const h2h = `
+    <div class="card"><h2>Head to head</h2><div class="tw"><table class="cmp hh">
+      <thead><tr><th>Stat</th><th class="n ca">${esc(av.a)}${MOB?'':' #'+av.as}</th><th style="text-align:center">${MOB?'Diff':'Diff (A − B)'}</th><th class="n cb">${esc(av.b)}${MOB?'':' #'+av.bs}</th></tr></thead><tbody>
+      ${hh('Rank on own server', rkA||null, rkB||null, rk, true)}
+      ${hh('Alliance power', ia&&ia.p, ib&&ib.p)}
+      ${hh('Alliance kills', ia&&ia.k, ib&&ib.k)}
+      ${hh('Members in server top 200', HL.length, HR.length, I)}
+      ${hh('Total THP (those members)', top(HL), top(HR))}
+      ${hh('Average THP', HL.length?top(HL)/HL.length:null, HR.length?top(HR)/HR.length:null)}
+      ${hh('Strongest player THP', HL[0]&&HL[0].h, HR[0]&&HR[0].h)}
+      ${hh('Top 5 THP', top(HL,0,5), top(HR,0,5))}
+      ${hh('Top 10 THP', top(HL,0,10), top(HR,0,10))}
+      ${hh('Top 20 THP', top(HL,0,20), top(HR,0,20))}
+      ${hh('Top 30 THP', top(HL,0,30), top(HR,0,30))}
+      ${hh('Players ≥ 300M THP', HL.filter(p=>p.h>=300e6).length, HR.filter(p=>p.h>=300e6).length, I)}
+      ${hh('Players ≥ 250M THP', HL.filter(p=>p.h>=250e6).length, HR.filter(p=>p.h>=250e6).length, I)}
+      ${hh('Players ≥ 200M THP', HL.filter(p=>p.h>=200e6).length, HR.filter(p=>p.h>=200e6).length, I)}
+      ${hh('Top killer', kn(HL).length?Math.max(...kn(HL).map(p=>p.k)):null, kn(HR).length?Math.max(...kn(HR).map(p=>p.k)):null)}
+      ${hh('Line-by-line THP wins', wA, wB, I)}
+      </tbody></table></div>
+      <p class="note">Head to head always uses THP and only counts members who appear in their server's top-200 list. "Line-by-line wins" pairs players strongest to weakest and counts who's higher at each position.</p></div>`;
   $('#v-alliances').innerHTML = `
     <div class="card">
       <div class="vs">
@@ -227,7 +260,8 @@ function renderAlliances(){
       <div class="tile side-b"><div class="k">${esc(av.b)} #${av.bs} · alliance power</div><div class="v">${fmt(ib&&ib.p)}</div><div class="s">${fmt(ib&&ib.k)} kills · ${R.length} in top 200</div></div>
       <div class="tile wide"><div class="k">Head-to-head ${METRICS[m]} (top ${k} each)</div><div class="v ${ml-mr>=0?'pos':'neg'}">${ml-mr>=0?'+':'−'}${fmt(Math.abs(ml-mr))}</div><div class="s">${esc(av.a)} ${fmt(ml)} vs ${esc(av.b)} ${fmt(mr)}</div></div>
     </div>
-    <div class="card"><div class="tw"><table class="cmp">
+    ${h2h}
+    <div class="card"><h2>Line by line · ${METRICS[m]}</h2><div class="tw"><table class="cmp">
       <thead><tr><th>#</th><th class="ca hm">${esc(av.a)} · #${av.as}</th><th class="n ca">${MOB?esc(av.a)+' ':''}${METRICS[m]}</th><th style="text-align:center">${MOB?'Diff':'Diff (A − B)'}</th><th class="cb">${MOB?esc(av.b)+' ':''}${METRICS[m]}</th><th class="cb hm">${esc(av.b)} · #${av.bs}</th></tr></thead>
       <tbody>${body || '<tr><td colspan="6" class="mut">Neither alliance has players in their server\'s top 200.</td></tr>'}
       <tr class="tot"><td></td><td class="hm">Total (${L.length})</td><td class="n">${fmt(tl)}<div class="sub">Total · ${L.length}</div></td>${diffCell(tl-tr)}<td>${fmt(tr)}<div class="sub">Total · ${R.length}</div></td><td class="hm">Total (${R.length})</td></tr></tbody>
