@@ -261,12 +261,14 @@ function renderAlliances(){
       <div class="tile wide"><div class="k">Head-to-head ${METRICS[m]} (top ${k} each)</div><div class="v ${ml-mr>=0?'pos':'neg'}">${ml-mr>=0?'+':'−'}${fmt(Math.abs(ml-mr))}</div><div class="s">${esc(av.a)} ${fmt(ml)} vs ${esc(av.b)} ${fmt(mr)}</div></div>
     </div>
     ${h2h}
+    <div class="card">${lineChart('lc-av',L,R,av.a+' #'+av.as,av.b+' #'+av.bs,m,METRICS[m])}</div>
     <div class="card"><h2>Line by line · ${METRICS[m]}</h2><div class="tw"><table class="cmp">
       <thead><tr><th>#</th><th class="ca hm">${esc(av.a)} · #${av.as}</th><th class="n ca">${MOB?esc(av.a)+' ':''}${METRICS[m]}</th><th style="text-align:center">${MOB?'Diff':'Diff (A − B)'}</th><th class="cb">${MOB?esc(av.b)+' ':''}${METRICS[m]}</th><th class="cb hm">${esc(av.b)} · #${av.bs}</th></tr></thead>
       <tbody>${body || '<tr><td colspan="6" class="mut">Neither alliance has players in their server\'s top 200.</td></tr>'}
       <tr class="tot"><td></td><td class="hm">Total (${L.length})</td><td class="n">${fmt(tl)}<div class="sub">Total · ${L.length}</div></td>${diffCell(tl-tr)}<td>${fmt(tr)}<div class="sub">Total · ${R.length}</div></td><td class="hm">Total (${R.length})</td></tr></tbody>
     </table></div>
     <p class="note">Players are listed strongest to weakest by the chosen stat and paired line by line. Only members who appear in their server's top-200 THP list are included${m!=='h'?'; players with no published '+METRICS[m].toLowerCase()+' sort to the bottom':''}.</p></div>`;
+  wireChart('lc-av',L,R,av.a+' #'+av.as,av.b+' #'+av.bs,m);
   $('#as').onchange=e=>{av.as=e.target.value;av.a=A[av.as][0].t;renderAlliances();};
   $('#bs').onchange=e=>{av.bs=e.target.value;av.b=A[av.bs][0].t;renderAlliances();};
   $('#aa').onchange=e=>{av.a=e.target.value;renderAlliances();};
@@ -276,43 +278,51 @@ function renderAlliances(){
 
 // ---------- SERVER VS SERVER ----------
 const ss = {a: HOME, b: S[1]};
-function lineChart(a, b){
-  const W=MOB?380:720,H=MOB?240:260,pl=42,pr=8,pt=10,pb=26;
-  const ya=P[a].map(p=>p.h), yb=P[b].map(p=>p.h);
-  const n=Math.max(ya.length,yb.length), max=Math.max(ya[0],yb[0])*1.05, min=Math.min(ya.at(-1),yb.at(-1))*0.9;
-  const x=i=>pl+(i/(n-1))*(W-pl-pr), y=v=>pt+(1-(v-min)/(max-min))*(H-pt-pb);
-  const path=arr=>arr.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)).join('');
-  let grid='';
-  const step=(max-min)>300e6?100e6:50e6;
-  for(let v=Math.ceil(min/step)*step; v<=max; v+=step) grid+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#2a313c"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" fill="#8d97a5" font-size="11">${v/1e6}M</text>`;
-  [1,50,100,150,200].forEach(r=>{if(r<=n)grid+=`<text x="${x(r-1)}" y="${H-8}" text-anchor="middle" fill="#8d97a5" font-size="11">${r}</text>`});
-  return `<div class="legend"><span><i class="sw" style="background:var(--a)"></i>#${a}</span><span><i class="sw" style="background:var(--b)"></i>#${b}</span><span>THP by player rank</span></div>
-  <div class="chart" id="lc"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="THP by rank, server ${a} vs ${b}">${grid}
-  <path d="${path(yb)}" fill="none" stroke="var(--b)" stroke-width="2"/><path d="${path(ya)}" fill="none" stroke="var(--a)" stroke-width="2"/>
-  <line id="cx" y1="${pt}" y2="${H-pb}" stroke="#8d97a5" stroke-dasharray="3 3" visibility="hidden"/>
-  <circle id="da" r="4" fill="var(--a)" stroke="#161b22" stroke-width="2" visibility="hidden"/><circle id="db" r="4" fill="var(--b)" stroke="#161b22" stroke-width="2" visibility="hidden"/>
-  <rect x="${pl}" y="${pt}" width="${W-pl-pr}" height="${H-pt-pb}" fill="transparent" id="hit"/></svg><div class="tip" id="tip"></div></div>
-  <script type="text/plain" id="lcmeta">${JSON.stringify({W,pl,pr,n})}<\/script>`;
+// Generic two-line chart: value by rank. A/B are player arrays already sorted strongest first.
+function chartGeo(A, B, key){
+  const W=MOB?380:720,H=MOB?240:260,pl=46,pr=8,pt=10,pb=26;
+  const ya=A.filter(p=>p[key]!=null), yb=B.filter(p=>p[key]!=null);
+  const n=Math.max(ya.length,yb.length,2);
+  const vals=ya.concat(yb).map(p=>p[key]);
+  let max=Math.max(...vals,1)*1.05, min=vals.length?Math.min(...vals)*0.9:0;
+  const x=i=>pl+(i/(n-1))*(W-pl-pr), y=v=>pt+(1-(v-min)/((max-min)||1))*(H-pt-pb);
+  return {W,H,pl,pr,pt,pb,ya,yb,n,min,max,x,y,key};
 }
-function wireChart(a,b){
-  const svg=$('#lc svg'), tip=$('#tip'), hit=$('#hit');
-  const {W,pl,pr,n}=JSON.parse($('#lcmeta').textContent);
-  const ya=P[a], yb=P[b];
-  const H=MOB?240:260,pt=10,pb=26, max=Math.max(ya[0].h,yb[0].h)*1.05, min=Math.min(ya.at(-1).h,yb.at(-1).h)*0.9;
-  const y=v=>pt+(1-(v-min)/(max-min))*(H-pt-pb);
+function niceStep(range, target){ const r=range/target, p=10**Math.floor(Math.log10(r)); return [1,2,2.5,5,10].map(m=>m*p).find(s=>s>=r); }
+function lineChart(id, A, B, la, lb, key, title){
+  const g=chartGeo(A,B,key), {W,H,pl,pr,pt,pb,ya,yb,n,min,max,x,y}=g;
+  if(!ya.length && !yb.length) return `<p class="mut">No ${title.toLowerCase()} data to chart.</p>`;
+  const path=arr=>arr.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+','+y(p[key]).toFixed(1)).join('');
+  let grid='';
+  const st=niceStep(max-min, MOB?4:5);
+  for(let v=Math.ceil(min/st)*st; v<=max; v+=st) grid+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#2a313c"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" fill="#8d97a5" font-size="11">${fmt(v,0)}</text>`;
+  const xs=niceStep(n, MOB?4:7), xt=[1]; for(let r=xs;r<=n;r+=xs) if(r>1) xt.push(r);
+  xt.forEach(r=>grid+=`<text x="${x(r-1)}" y="${H-8}" text-anchor="middle" fill="#8d97a5" font-size="11">${r}</text>`);
+  const dot=(arr,c)=>n<=40?arr.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p[key])}" r="2.5" fill="${c}"/>`).join(''):'';
+  return `<div class="legend"><span><i class="sw" style="background:var(--a)"></i>${esc(la)}</span><span><i class="sw" style="background:var(--b)"></i>${esc(lb)}</span><span>${esc(title)} by player rank</span></div>
+  <div class="chart" id="${id}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)} by rank, ${esc(la)} vs ${esc(lb)}">${grid}
+  <path d="${path(yb)}" fill="none" stroke="var(--b)" stroke-width="2"/><path d="${path(ya)}" fill="none" stroke="var(--a)" stroke-width="2"/>${dot(yb,'var(--b)')}${dot(ya,'var(--a)')}
+  <line class="cx" y1="${pt}" y2="${H-pb}" stroke="#8d97a5" stroke-dasharray="3 3" visibility="hidden"/>
+  <circle class="da" r="4" fill="var(--a)" stroke="#161b22" stroke-width="2" visibility="hidden"/><circle class="db" r="4" fill="var(--b)" stroke="#161b22" stroke-width="2" visibility="hidden"/>
+  <rect class="hit" x="${pl}" y="${pt}" width="${W-pl-pr}" height="${H-pt-pb}" fill="transparent"/></svg><div class="tip"></div></div>`;
+}
+function wireChart(id, A, B, la, lb, key){
+  const box=document.getElementById(id); if(!box) return;
+  const g=chartGeo(A,B,key), {W,pl,pr,ya,yb,n,y}=g;
+  const svg=box.querySelector('svg'), tip=box.querySelector('.tip'), hit=box.querySelector('.hit'), cx=box.querySelector('.cx');
   const move=ev=>{
     const r=svg.getBoundingClientRect(), sx=(ev.clientX-r.left)*(W/r.width);
     const i=Math.max(0,Math.min(n-1,Math.round((sx-pl)/(W-pl-pr)*(n-1))));
     const xx=pl+i/(n-1)*(W-pl-pr);
-    $('#cx').setAttribute('x1',xx);$('#cx').setAttribute('x2',xx);$('#cx').setAttribute('visibility','visible');
-    [['#da',ya[i]],['#db',yb[i]]].forEach(([id,p])=>{const c=$(id);if(p){c.setAttribute('cx',xx);c.setAttribute('cy',y(p.h));c.setAttribute('visibility','visible')}else c.setAttribute('visibility','hidden')});
-    const d=(ya[i]&&yb[i])?ya[i].h-yb[i].h:null;
-    tip.innerHTML=`<b>Rank ${i+1}</b><br><i class="sw" style="background:var(--a)"></i>#${a}: ${ya[i]?fmt(ya[i].h,2)+' · '+esc(ya[i].n):'—'}<br><i class="sw" style="background:var(--b)"></i>#${b}: ${yb[i]?fmt(yb[i].h,2)+' · '+esc(yb[i].n):'—'}${d!=null?`<br>Diff: <span class="${d>=0?'pos':'neg'}">${d>=0?'+':'−'}${fmt(Math.abs(d),2)}</span>`:''}`;
+    cx.setAttribute('x1',xx);cx.setAttribute('x2',xx);cx.setAttribute('visibility','visible');
+    [['.da',ya[i]],['.db',yb[i]]].forEach(([s,p])=>{const c=box.querySelector(s);if(p){c.setAttribute('cx',xx);c.setAttribute('cy',y(p[key]));c.setAttribute('visibility','visible')}else c.setAttribute('visibility','hidden')});
+    const d=(ya[i]&&yb[i])?ya[i][key]-yb[i][key]:null;
+    tip.innerHTML=`<b>Rank ${i+1}</b><br><i class="sw" style="background:var(--a)"></i>${esc(la)}: ${ya[i]?fmt(ya[i][key],2)+' · '+esc(ya[i].n):'—'}<br><i class="sw" style="background:var(--b)"></i>${esc(lb)}: ${yb[i]?fmt(yb[i][key],2)+' · '+esc(yb[i].n):'—'}${d!=null?`<br>Diff: <span class="${d>=0?'pos':'neg'}">${d>=0?'+':'−'}${fmt(Math.abs(d),2)}</span>`:''}`;
     tip.style.display='block';
-    const px=(xx/W)*r.width; tip.style.left=Math.min(px+12, r.width-tip.offsetWidth-4)+'px'; tip.style.top='8px';
+    const px=(xx/W)*r.width; tip.style.left=Math.max(4,Math.min(px+12, r.width-tip.offsetWidth-4))+'px'; tip.style.top='8px';
   };
   hit.addEventListener('pointermove',move); hit.addEventListener('pointerdown',move);
-  hit.addEventListener('pointerleave',()=>{tip.style.display='none';['#cx','#da','#db'].forEach(i=>$(i).setAttribute('visibility','hidden'))});
+  hit.addEventListener('pointerleave',()=>{tip.style.display='none';[cx,box.querySelector('.da'),box.querySelector('.db')].forEach(e=>e.setAttribute('visibility','hidden'))});
 }
 function renderSvs(){
   const a=ss.a,b=ss.b, sa=ST[a], sb=ST[b];
@@ -339,7 +349,7 @@ function renderSvs(){
       ${line(0,'Top 10 alliances kills',sa.akill,sb.akill)}
       ${brackets.map(([f,t])=>line(0,`Ranks ${f}–${t} THP`,sum(P[a].slice(f-1,t).map(p=>p.h)),sum(P[b].slice(f-1,t).map(p=>p.h)))).join('')}
       </tbody></table></div></div>
-    <div class="card">${lineChart(a,b)}</div>
+    <div class="card">${lineChart('lc-svs',P[a],P[b],'#'+a,'#'+b,'h','THP')}</div>
     <div class="card"><h2>Rank by rank (THP)</h2><div class="tw"><table class="cmp">
       <thead><tr><th>#</th><th class="ca hm">#${a}</th><th class="n ca">${MOB?'#'+a+' ':''}THP</th><th style="text-align:center">Diff</th><th class="cb">${MOB?'#'+b+' ':''}THP</th><th class="cb hm">#${b}</th></tr></thead><tbody>${rows}</tbody></table></div></div>
     <div class="card"><h2>All 8 servers</h2><div class="tw"><table>
@@ -347,7 +357,7 @@ function renderSvs(){
       <tbody>${rk.map((s,i)=>{const t=ST[s];return `<tr${s===HOME?' style="background:rgba(224,180,76,.08)"':''}><td class="rk">${i+1}</td><td><b>#${s}</b></td><td class="n">${fmt(t.thp200)}</td><td class="hm"><div class="bar"><i style="width:${(t.thp200/ST[rk[0]].thp200*100).toFixed(1)}%"></i></div></td><td class="n hm">${fmt(t.thp10)}</td><td class="n">${t.over250}</td><td class="n">${fmt(t.apow)}</td><td class="n hm">${fmt(t.akill)}</td><td>${tag(t.topA.t,s)}</td></tr>`}).join('')}</tbody></table></div></div>`;
   $('#sa').onchange=e=>{ss.a=e.target.value;renderSvs();};
   $('#sb').onchange=e=>{ss.b=e.target.value;renderSvs();};
-  wireChart(a,b);
+  wireChart('lc-svs',P[a],P[b],'#'+a,'#'+b,'h');
 }
 
 renderServers(); renderAlliances(); renderSvs();
