@@ -71,7 +71,34 @@ td.nm{max-width:180px;overflow:hidden;text-overflow:ellipsis}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
 footer{max-width:1100px;margin:0 auto;padding:8px 16px 40px;color:var(--muted);font-size:12px}
 .hidden{display:none}
-@media (max-width:600px){main{padding:12px}.tile .v{font-size:17px}td,th{padding:6px 6px}td.nm{max-width:120px}}
+.sub{display:none;color:var(--muted);font-size:12px;font-weight:400;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34vw}
+td.n .sub{margin-left:auto}
+.sh{display:none}
+@media (max-width:600px){
+  main{padding:10px}
+  .top{padding:10px 12px 4px}.logo{font-size:16px}
+  nav{padding:0 4px;gap:0}nav button{padding:12px 10px;font-size:14px;flex:1}
+  .lg{display:none}.sh{display:inline}
+  .chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -10px 12px;padding:0 10px 2px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;padding:9px 14px}
+  .tiles{grid-template-columns:1fr 1fr;gap:8px}
+  .tile{padding:10px}.tile .v{font-size:17px}.tile .k{font-size:11px}
+  .card{padding:10px 8px}
+  td,th{padding:9px 4px}th{font-size:11px}
+  td.rk{width:26px;font-size:12px}
+  .hm{display:none}
+  .sub{display:block}
+  td.nm{max-width:118px;overflow:hidden;text-overflow:ellipsis}
+  table{font-size:13px}
+  .wide{grid-column:1/-1}
+  .vs{grid-template-columns:1fr;gap:10px}.vs .mid{display:none}
+  .vs>div{display:grid;grid-template-columns:1fr 1.3fr;gap:6px}.vs label{grid-column:1/-1;margin:0}.vs>div>div{display:none}
+  select,input{font-size:16px;min-height:44px}
+  .row .seg{flex:1}.seg button{flex:1;min-height:42px}
+  .cmp td.d{font-size:12px;padding-inline:2px}
+  footer{padding:8px 12px 32px}
+}
 </style>
 </head>
 <body>
@@ -79,8 +106,8 @@ footer{max-width:1100px;margin:0 auto;padding:8px 16px 40px;color:var(--muted);f
   <div class="top"><div class="logo">S7<span>-</span>LASTWAR</div><div class="upd" id="upd"></div></div>
   <nav id="nav">
     <button data-v="servers" class="on">Servers</button>
-    <button data-v="alliances">Alliance vs Alliance</button>
-    <button data-v="svs">Server vs Server</button>
+    <button data-v="alliances"><span class="lg">Alliance vs Alliance</span><span class="sh">Alliances</span></button>
+    <button data-v="svs"><span class="lg">Server vs Server</span><span class="sh">Servers VS</span></button>
   </nav>
 </header>
 <main>
@@ -98,9 +125,12 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 const fmt = (n, d=1) => n==null ? '—' : n>=1e9 ? (n/1e9).toFixed(2)+'B' : n>=1e6 ? (n/1e6).toFixed(d)+'M' : n>=1e3 ? (n/1e3).toFixed(0)+'K' : String(n);
 const full = n => n==null ? '—' : n.toLocaleString('en-US');
 const sum = a => a.reduce((x,y)=>x+(y||0),0);
-const diffCell = (d, dd=1) => d==null ? '<td class="d mut">—</td>' : `<td class="d ${d>0?'pos':d<0?'neg':'mut'}">${d>0?'▲ +':d<0?'▼ −':''}${fmt(Math.abs(d),dd)}</td>`;
+const diffCell = (d, dd=1) => d==null ? '<td class="d mut">—</td>' : `<td class="d ${d>0?'pos':d<0?'neg':'mut'}">${d>0?(MOB?'+':'▲ +'):d<0?(MOB?'−':'▼ −'):''}${fmt(Math.abs(d),MOB?1:dd)}</td>`;
 const tag = (t, s) => `<span class="tag${s===HOME&&t===HOME_TAG?' me':''}">${esc(t)}</span>`;
 const METRICS = {h:'THP', k:'Kills', p:'Power'};
+const MQ = matchMedia('(max-width:600px)'); let MOB = MQ.matches;
+MQ.addEventListener('change', e => { MOB = e.matches; renderServers(); renderAlliances(); renderSvs(); });
+const dp = d => MOB ? Math.min(d,1) : d;
 
 $('#upd').textContent = 'Data: ' + D.updated;
 $('#foot').innerHTML = `Source: lastrank.fun server rankings (top ~200 by Total Hero Power per server), pulled ${D.updated}. Kills and Power show "—" when a player is outside that server's kills/power leaderboard on the source. Strongest hero isn't published by the source, so it isn't shown.`;
@@ -149,14 +179,14 @@ function renderServers(){
         <select id="sal"><option value="all">All alliances</option>${topTags.concat(tags.filter(t=>!topTags.includes(t))).map(t=>`<option${t===sv.al?' selected':''}>${esc(t)}</option>`).join('')}</select>
       </div>
       <div class="tw"><table>
-        <thead><tr><th>#</th><th>Player</th><th>Alliance</th>${th('h','THP')}${th('k','Kills')}${th('p','Power')}<th>Role</th></tr></thead>
-        <tbody>${rows.map(p=>`<tr><td class="rk">${p.rk}</td><td class="nm" title="${esc(p.n)}">${esc(p.n)}</td><td>${tag(p.a, sv.s)}</td><td class="n" title="${full(p.h)}">${fmt(p.h,2)}</td><td class="n" title="${full(p.k)}">${fmt(p.k)}</td><td class="n" title="${full(p.p)}">${fmt(p.p)}</td><td class="mut">${p.r||'—'}${p.lv?' · '+p.lv:''}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">No players match.</td></tr>'}</tbody>
+        <thead><tr><th>#</th><th>Player</th><th class="hm">Alliance</th>${th('h','THP')}${th('k','Kills')}${th('p','Power')}<th class="hm">Role</th></tr></thead>
+        <tbody>${rows.map(p=>`<tr><td class="rk">${p.rk}</td><td class="nm" title="${esc(p.n)}">${esc(p.n)}<div class="sub">${esc(p.a)}${p.r?' · '+p.r:''}</div></td><td class="hm">${tag(p.a, sv.s)}</td><td class="n" title="${full(p.h)}">${fmt(p.h,dp(2))}</td><td class="n" title="${full(p.k)}">${fmt(p.k)}</td><td class="n" title="${full(p.p)}">${fmt(p.p)}</td><td class="mut hm">${p.r||'—'}${p.lv?' · '+p.lv:''}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">No players match.</td></tr>'}</tbody>
       </table></div>
       <p class="note"># = rank by THP on the server. Hover/tap a number for the exact value.</p>
     </div>
     <div class="card"><h2>Top alliances on #${sv.s}</h2><div class="tw"><table>
-      <thead><tr><th>#</th><th>Alliance</th><th class="n">Power</th><th></th><th class="n">Kills</th><th class="n">In top ${st.n}</th><th class="n">Their THP</th></tr></thead>
-      <tbody>${A[sv.s].slice(0,10).map((a,i)=>{const m=P[sv.s].filter(p=>p.a===a.t);return `<tr><td class="rk">${i+1}</td><td>${tag(a.t, sv.s)}</td><td class="n">${fmt(a.p,2)}</td><td><div class="bar"><i style="width:${(a.p/A[sv.s][0].p*100).toFixed(1)}%"></i></div></td><td class="n">${fmt(a.k)}</td><td class="n">${m.length}</td><td class="n">${fmt(sum(m.map(p=>p.h)))}</td></tr>`}).join('')}</tbody>
+      <thead><tr><th>#</th><th>Alliance</th><th class="n">Power</th><th class="hm"></th><th class="n">Kills</th><th class="n">In top ${st.n}</th><th class="n hm">Their THP</th></tr></thead>
+      <tbody>${A[sv.s].slice(0,10).map((a,i)=>{const m=P[sv.s].filter(p=>p.a===a.t);return `<tr><td class="rk">${i+1}</td><td>${tag(a.t, sv.s)}</td><td class="n">${fmt(a.p,dp(2))}</td><td class="hm"><div class="bar"><i style="width:${(a.p/A[sv.s][0].p*100).toFixed(1)}%"></i></div></td><td class="n">${fmt(a.k)}</td><td class="n">${m.length}</td><td class="n hm">${fmt(sum(m.map(p=>p.h)))}</td></tr>`}).join('')}</tbody>
     </table></div></div>`;
   $('#v-servers').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{sv.s=c.dataset.s;sv.al='all';sv.q='';renderServers();});
   $('#sal').onchange=e=>{sv.al=e.target.value;renderServers();};
@@ -178,7 +208,7 @@ function renderAlliances(){
   for (let i=0;i<n;i++){
     const l=L[i], r=R[i];
     const d = (l&&r&&l[m]!=null&&r[m]!=null) ? l[m]-r[m] : null;
-    body += `<tr><td class="rk">${i+1}</td><td class="nm" title="${l?esc(l.n):''}">${l?esc(l.n):''}</td><td class="n" title="${l?full(l[m]):''}">${l?fmt(l[m],2):''}</td>${diffCell(d,2)}<td class="n" title="${r?full(r[m]):''}">${r?fmt(r[m],2):''}</td><td class="nm" title="${r?esc(r.n):''}">${r?esc(r.n):''}</td></tr>`;
+    body += `<tr><td class="rk">${i+1}</td><td class="nm hm" title="${l?esc(l.n):''}">${l?esc(l.n):''}</td><td class="n" title="${l?full(l[m]):''}">${l?fmt(l[m],dp(2)):''}<div class="sub">${l?esc(l.n):''}</div></td>${diffCell(d,2)}<td title="${r?full(r[m]):''}">${r?fmt(r[m],dp(2)):''}<div class="sub">${r?esc(r.n):''}</div></td><td class="nm hm" title="${r?esc(r.n):''}">${r?esc(r.n):''}</td></tr>`;
   }
   const tl = sum(L.map(p=>p[m])), tr = sum(R.map(p=>p[m]));
   const k = Math.min(L.length, R.length);
@@ -195,12 +225,12 @@ function renderAlliances(){
     <div class="tiles">
       <div class="tile side-a"><div class="k">${esc(av.a)} #${av.as} · alliance power</div><div class="v">${fmt(ia&&ia.p)}</div><div class="s">${fmt(ia&&ia.k)} kills · ${L.length} in top 200</div></div>
       <div class="tile side-b"><div class="k">${esc(av.b)} #${av.bs} · alliance power</div><div class="v">${fmt(ib&&ib.p)}</div><div class="s">${fmt(ib&&ib.k)} kills · ${R.length} in top 200</div></div>
-      <div class="tile"><div class="k">Head-to-head ${METRICS[m]} (top ${k} each)</div><div class="v ${ml-mr>=0?'pos':'neg'}">${ml-mr>=0?'+':'−'}${fmt(Math.abs(ml-mr))}</div><div class="s">${esc(av.a)} ${fmt(ml)} vs ${esc(av.b)} ${fmt(mr)}</div></div>
+      <div class="tile wide"><div class="k">Head-to-head ${METRICS[m]} (top ${k} each)</div><div class="v ${ml-mr>=0?'pos':'neg'}">${ml-mr>=0?'+':'−'}${fmt(Math.abs(ml-mr))}</div><div class="s">${esc(av.a)} ${fmt(ml)} vs ${esc(av.b)} ${fmt(mr)}</div></div>
     </div>
     <div class="card"><div class="tw"><table class="cmp">
-      <thead><tr><th>#</th><th class="ca">${esc(av.a)} · #${av.as}</th><th class="n ca">${METRICS[m]}</th><th style="text-align:center">Diff (A − B)</th><th class="n cb">${METRICS[m]}</th><th class="cb">${esc(av.b)} · #${av.bs}</th></tr></thead>
+      <thead><tr><th>#</th><th class="ca hm">${esc(av.a)} · #${av.as}</th><th class="n ca">${MOB?esc(av.a)+' ':''}${METRICS[m]}</th><th style="text-align:center">${MOB?'Diff':'Diff (A − B)'}</th><th class="cb">${MOB?esc(av.b)+' ':''}${METRICS[m]}</th><th class="cb hm">${esc(av.b)} · #${av.bs}</th></tr></thead>
       <tbody>${body || '<tr><td colspan="6" class="mut">Neither alliance has players in their server\'s top 200.</td></tr>'}
-      <tr class="tot"><td></td><td>Total (${L.length})</td><td class="n">${fmt(tl)}</td>${diffCell(tl-tr)}<td class="n">${fmt(tr)}</td><td>Total (${R.length})</td></tr></tbody>
+      <tr class="tot"><td></td><td class="hm">Total (${L.length})</td><td class="n">${fmt(tl)}<div class="sub">Total · ${L.length}</div></td>${diffCell(tl-tr)}<td>${fmt(tr)}<div class="sub">Total · ${R.length}</div></td><td class="hm">Total (${R.length})</td></tr></tbody>
     </table></div>
     <p class="note">Players are listed strongest to weakest by the chosen stat and paired line by line. Only members who appear in their server's top-200 THP list are included${m!=='h'?'; players with no published '+METRICS[m].toLowerCase()+' sort to the bottom':''}.</p></div>`;
   $('#as').onchange=e=>{av.as=e.target.value;av.a=A[av.as][0].t;renderAlliances();};
@@ -213,7 +243,7 @@ function renderAlliances(){
 // ---------- SERVER VS SERVER ----------
 const ss = {a: HOME, b: S[1]};
 function lineChart(a, b){
-  const W=720,H=260,pl=48,pr=12,pt=10,pb=26;
+  const W=MOB?380:720,H=MOB?240:260,pl=42,pr=8,pt=10,pb=26;
   const ya=P[a].map(p=>p.h), yb=P[b].map(p=>p.h);
   const n=Math.max(ya.length,yb.length), max=Math.max(ya[0],yb[0])*1.05, min=Math.min(ya.at(-1),yb.at(-1))*0.9;
   const x=i=>pl+(i/(n-1))*(W-pl-pr), y=v=>pt+(1-(v-min)/(max-min))*(H-pt-pb);
@@ -234,7 +264,7 @@ function wireChart(a,b){
   const svg=$('#lc svg'), tip=$('#tip'), hit=$('#hit');
   const {W,pl,pr,n}=JSON.parse($('#lcmeta').textContent);
   const ya=P[a], yb=P[b];
-  const H=260,pt=10,pb=26, max=Math.max(ya[0].h,yb[0].h)*1.05, min=Math.min(ya.at(-1).h,yb.at(-1).h)*0.9;
+  const H=MOB?240:260,pt=10,pb=26, max=Math.max(ya[0].h,yb[0].h)*1.05, min=Math.min(ya.at(-1).h,yb.at(-1).h)*0.9;
   const y=v=>pt+(1-(v-min)/(max-min))*(H-pt-pb);
   const move=ev=>{
     const r=svg.getBoundingClientRect(), sx=(ev.clientX-r.left)*(W/r.width);
@@ -257,13 +287,13 @@ function renderSvs(){
   const rk=[...S].sort((x,y)=>ST[y].thp200-ST[x].thp200);
   let rows='';
   const n=Math.max(P[a].length,P[b].length);
-  for(let i=0;i<n;i++){const l=P[a][i],r=P[b][i];rows+=`<tr><td class="rk">${i+1}</td><td class="nm">${l?esc(l.n)+' '+tag(l.a,a):''}</td><td class="n">${l?fmt(l.h,2):''}</td>${diffCell(l&&r?l.h-r.h:null,2)}<td class="n">${r?fmt(r.h,2):''}</td><td class="nm">${r?tag(r.a,b)+' '+esc(r.n):''}</td></tr>`;}
+  for(let i=0;i<n;i++){const l=P[a][i],r=P[b][i];rows+=`<tr><td class="rk">${i+1}</td><td class="nm hm">${l?esc(l.n)+' '+tag(l.a,a):''}</td><td class="n">${l?fmt(l.h,dp(2)):''}<div class="sub">${l?esc(l.n)+' · '+esc(l.a):''}</div></td>${diffCell(l&&r?l.h-r.h:null,2)}<td>${r?fmt(r.h,dp(2)):''}<div class="sub">${r?esc(r.n)+' · '+esc(r.a):''}</div></td><td class="nm hm">${r?tag(r.a,b)+' '+esc(r.n):''}</td></tr>`;}
   $('#v-svs').innerHTML=`
     <div class="card"><div class="vs">
       <div class="side-a"><label>Server A</label><select id="sa">${serverOpts(a)}</select></div><div class="mid">VS</div>
       <div class="side-b"><label>Server B</label><select id="sb">${serverOpts(b)}</select></div></div></div>
     <div class="card"><h2>Head to head</h2><div class="tw"><table class="cmp">
-      <thead><tr><th>Stat</th><th class="n ca">#${a}</th><th style="text-align:center">Diff (A − B)</th><th class="n cb">#${b}</th></tr></thead><tbody>
+      <thead><tr><th>Stat</th><th class="n ca">#${a}</th><th style="text-align:center">${MOB?'Diff':'Diff (A − B)'}</th><th class="n cb">#${b}</th></tr></thead><tbody>
       ${line(0,'Top 200 THP total',sa.thp200,sb.thp200)}
       ${line(0,'Top 100 THP total',sa.thp100,sb.thp100)}
       ${line(0,'Top 10 THP total',sa.thp10,sb.thp10)}
@@ -277,10 +307,10 @@ function renderSvs(){
       </tbody></table></div></div>
     <div class="card">${lineChart(a,b)}</div>
     <div class="card"><h2>Rank by rank (THP)</h2><div class="tw"><table class="cmp">
-      <thead><tr><th>#</th><th class="ca">#${a}</th><th class="n ca">THP</th><th style="text-align:center">Diff</th><th class="n cb">THP</th><th class="cb">#${b}</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+      <thead><tr><th>#</th><th class="ca hm">#${a}</th><th class="n ca">${MOB?'#'+a+' ':''}THP</th><th style="text-align:center">Diff</th><th class="cb">${MOB?'#'+b+' ':''}THP</th><th class="cb hm">#${b}</th></tr></thead><tbody>${rows}</tbody></table></div></div>
     <div class="card"><h2>All 8 servers</h2><div class="tw"><table>
-      <thead><tr><th>#</th><th>Server</th><th class="n">Top 200 THP</th><th></th><th class="n">Top 10 THP</th><th class="n">≥250M</th><th class="n">Top-10 alliance power</th><th class="n">Kills</th><th>Top alliance</th></tr></thead>
-      <tbody>${rk.map((s,i)=>{const t=ST[s];return `<tr${s===HOME?' style="background:rgba(224,180,76,.08)"':''}><td class="rk">${i+1}</td><td><b>#${s}</b></td><td class="n">${fmt(t.thp200)}</td><td><div class="bar"><i style="width:${(t.thp200/ST[rk[0]].thp200*100).toFixed(1)}%"></i></div></td><td class="n">${fmt(t.thp10)}</td><td class="n">${t.over250}</td><td class="n">${fmt(t.apow)}</td><td class="n">${fmt(t.akill)}</td><td>${tag(t.topA.t,s)}</td></tr>`}).join('')}</tbody></table></div></div>`;
+      <thead><tr><th>#</th><th>Server</th><th class="n">Top 200 THP</th><th class="hm"></th><th class="n hm">Top 10 THP</th><th class="n">≥250M</th><th class="n">${MOB?'Alli. power':'Top-10 alliance power'}</th><th class="n hm">Kills</th><th>${MOB?'Top':'Top alliance'}</th></tr></thead>
+      <tbody>${rk.map((s,i)=>{const t=ST[s];return `<tr${s===HOME?' style="background:rgba(224,180,76,.08)"':''}><td class="rk">${i+1}</td><td><b>#${s}</b></td><td class="n">${fmt(t.thp200)}</td><td class="hm"><div class="bar"><i style="width:${(t.thp200/ST[rk[0]].thp200*100).toFixed(1)}%"></i></div></td><td class="n hm">${fmt(t.thp10)}</td><td class="n">${t.over250}</td><td class="n">${fmt(t.apow)}</td><td class="n hm">${fmt(t.akill)}</td><td>${tag(t.topA.t,s)}</td></tr>`}).join('')}</tbody></table></div></div>`;
   $('#sa').onchange=e=>{ss.a=e.target.value;renderSvs();};
   $('#sb').onchange=e=>{ss.b=e.target.value;renderSvs();};
   wireChart(a,b);
