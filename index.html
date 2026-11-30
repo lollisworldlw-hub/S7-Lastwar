@@ -69,6 +69,18 @@ td.nm{max-width:180px;overflow:hidden;text-overflow:ellipsis}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-bottom:6px}
 .bar{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;min-width:80px}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+/* grouping matrix */
+.gm th,.gm td{text-align:right}
+.gm th:first-child,.gm td:first-child{text-align:left;position:sticky;left:0;background:var(--panel);z-index:1;box-shadow:1px 0 0 var(--line)}
+.gm td .dv{font-size:12px;font-weight:700;margin-top:1px}
+.gm td.me{background:rgba(224,180,76,.07)}
+.gm thead th{white-space:nowrap}
+.rec{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.rec .tile,.tiles .tile{min-width:0}
+.rec .tile .k{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec .tile .v{font-size:18px}
+.wl{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--panel2);margin-top:8px;gap:2px}
+.wl i{display:block;height:100%}
 footer{max-width:1100px;margin:0 auto;padding:8px 16px 40px;color:var(--muted);font-size:12px}
 .hidden{display:none}
 .sub{display:none;color:var(--muted);font-size:12px;font-weight:400;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34vw}
@@ -77,7 +89,7 @@ td.n .sub{margin-left:auto}
 @media (max-width:600px){
   main{padding:10px}
   .top{padding:10px 12px 4px}.logo{font-size:16px}
-  nav{padding:0 4px;gap:0}nav button{padding:12px 10px;font-size:14px;flex:1}
+  nav{padding:0 4px;gap:0}nav button{padding:12px 4px;font-size:13px;flex:1}
   .lg{display:none}.sh{display:inline}
   .chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -10px 12px;padding:0 10px 2px;scrollbar-width:none}
   .chips::-webkit-scrollbar{display:none}
@@ -92,6 +104,9 @@ td.n .sub{margin-left:auto}
   td.nm{max-width:118px;overflow:hidden;text-overflow:ellipsis}
   table{font-size:13px}
   .wide{grid-column:1/-1}
+  .rec{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .rec .tile .v{font-size:15px}
+  .gm td:first-child{white-space:normal;min-width:118px;max-width:118px;font-size:12px;line-height:1.25}
   .hh td:first-child{white-space:normal;font-size:12px;line-height:1.25}
   .vs{grid-template-columns:1fr;gap:10px}.vs .mid{display:none}
   .vs>div{display:grid;grid-template-columns:1fr 1.3fr;gap:6px}.vs label{grid-column:1/-1;margin:0}.vs>div>div{display:none}
@@ -109,12 +124,14 @@ td.n .sub{margin-left:auto}
     <button data-v="servers" class="on">Servers</button>
     <button data-v="alliances"><span class="lg">Alliance vs Alliance</span><span class="sh">Alliances</span></button>
     <button data-v="svs"><span class="lg">Server vs Server</span><span class="sh">Servers VS</span></button>
+    <button data-v="group">Grouping</button>
   </nav>
 </header>
 <main>
   <section id="v-servers"></section>
   <section id="v-alliances" class="hidden"></section>
   <section id="v-svs" class="hidden"></section>
+  <section id="v-group" class="hidden"></section>
 </main>
 <footer id="foot"></footer>
 <script>
@@ -130,7 +147,7 @@ const diffCell = (d, dd=1) => d==null ? '<td class="d mut">—</td>' : `<td clas
 const tag = (t, s) => `<span class="tag${s===HOME&&t===HOME_TAG?' me':''}">${esc(t)}</span>`;
 const METRICS = {h:'THP', k:'Kills', p:'Power'};
 const MQ = matchMedia('(max-width:600px)'); let MOB = MQ.matches;
-MQ.addEventListener('change', e => { MOB = e.matches; renderServers(); renderAlliances(); renderSvs(); });
+MQ.addEventListener('change', e => { MOB = e.matches; renderServers(); renderAlliances(); renderSvs(); renderGroup(); });
 const dp = d => MOB ? Math.min(d,1) : d;
 
 $('#upd').textContent = 'Data: ' + D.updated;
@@ -139,7 +156,7 @@ $('#foot').innerHTML = `Source: lastrank.fun server rankings (top ~200 by Total 
 // ---------- tabs ----------
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x===b));
-  ['servers','alliances','svs'].forEach(v => $('#v-'+v).classList.toggle('hidden', v!==b.dataset.v));
+  ['servers','alliances','svs','group'].forEach(v => $('#v-'+v).classList.toggle('hidden', v!==b.dataset.v));
   window.scrollTo(0,0);
 });
 
@@ -360,7 +377,64 @@ function renderSvs(){
   wireChart('lc-svs',P[a],P[b],'#'+a,'#'+b,'h');
 }
 
-renderServers(); renderAlliances(); renderSvs();
+// ---------- GROUPING: one server vs every other server ----------
+const gv = {s: HOME};
+function renderGroup(){
+  const me = gv.s, others = S.filter(s=>s!==me);
+  const br = (s,a,b) => sum(P[s].slice(a,b).map(p=>p.h));
+  const STATS = [
+    ['Top 200 THP total', s=>ST[s].thp200],
+    ['Top 100 THP total', s=>ST[s].thp100],
+    ['Top 10 THP total', s=>ST[s].thp10],
+    ['Average THP (top 200)', s=>ST[s].avg],
+    ['#1 player THP', s=>ST[s].top.h],
+    ['Players ≥ 250M THP', s=>ST[s].over250, String],
+    ['Players ≥ 200M THP', s=>ST[s].over200, String],
+    ['Ranks 1–10 THP', s=>br(s,0,10)],
+    ['Ranks 11–50 THP', s=>br(s,10,50)],
+    ['Ranks 51–100 THP', s=>br(s,50,100)],
+    ['Ranks 101–200 THP', s=>br(s,100,200)],
+    ['Top 10 alliances power', s=>ST[s].apow],
+    ['Top 10 alliances kills', s=>ST[s].akill],
+    ['#1 alliance power', s=>ST[s].topA.p],
+    ['Top 3 alliances power', s=>sum(A[s].slice(0,3).map(a=>a.p))],
+  ];
+  // record per opponent
+  const rec = Object.fromEntries(others.map(o=>{let w=0,l=0;STATS.forEach(([,g])=>{const d=g(me)-g(o);if(d>0)w++;else if(d<0)l++;});return [o,{w,l}]}));
+  const order = [...others].sort((x,y)=>ST[y].thp200-ST[x].thp200);
+  const rankOf = g => 1 + S.filter(s=>g(s)>g(me)).length;
+  const head = `<tr><th>Stat</th><th class="me">#${me}</th><th>Rank</th>${order.map(o=>`<th>#${o}</th>`).join('')}</tr>`;
+  const rows = STATS.map(([l,g,f=fmt])=>{
+    const v=g(me), r=rankOf(g);
+    return `<tr><td>${l}</td><td class="me"><b>${f(v)}</b></td><td class="${r===1?'pos':r>=6?'neg':'mut'}">${r} of ${S.length}</td>${order.map(o=>{const ov=g(o),d=v-ov;
+      return `<td title="#${o}: ${typeof ov==='number'?full(ov):ov}">${f(ov)}<div class="dv ${d>0?'pos':d<0?'neg':'mut'}">${d>0?'+':d<0?'−':'±'}${f===String?Math.abs(d):fmt(Math.abs(d))}</div></td>`}).join('')}</tr>`;
+  }).join('');
+  const recRow = `<tr class="tot"><td>Stats won</td><td class="me"></td><td></td>${order.map(o=>`<td class="${rec[o].w>rec[o].l?'pos':rec[o].w<rec[o].l?'neg':'mut'}">${rec[o].w}–${rec[o].l}</td>`).join('')}</tr>`;
+  const totW = sum(others.map(o=>rec[o].w)), totL = sum(others.map(o=>rec[o].l));
+  const beat = others.filter(o=>rec[o].w>rec[o].l).length;
+  const r200 = rankOf(s=>ST[s].thp200), rAp = rankOf(s=>ST[s].apow);
+  $('#v-group').innerHTML = `
+    <div class="chips">${S.map(s=>`<button class="chip${s===me?' on':''}" data-s="${s}">#${s}</button>`).join('')}</div>
+    <div class="tiles">
+      <div class="tile"><div class="k">#${me} ahead of</div><div class="v">${beat} of ${others.length}</div><div class="s">servers, on most of the ${STATS.length} stats</div></div>
+      <div class="tile"><div class="k">Stats won overall</div><div class="v ${totW>=totL?'pos':'neg'}">${totW}–${totL}</div><div class="s">across all ${others.length} match-ups</div></div>
+      <div class="tile"><div class="k">Top 200 THP rank</div><div class="v">#${r200} of ${S.length}</div><div class="s">${fmt(ST[me].thp200)} total</div></div>
+      <div class="tile"><div class="k">Alliance power rank</div><div class="v">#${rAp} of ${S.length}</div><div class="s">top 10 alliances · ${fmt(ST[me].apow)}</div></div>
+    </div>
+    <div class="card"><h2>#${me} against each server</h2>
+      <div class="rec">${order.map(o=>{const r=rec[o],t2=r.w+r.l||1,d=ST[me].thp200-ST[o].thp200,da=ST[me].apow-ST[o].apow;return `<div class="tile">
+        <div class="k">vs #${o} · ${esc(ST[o].topA.t)}</div>
+        <div class="v ${r.w>r.l?'pos':r.w<r.l?'neg':''}">${r.w>r.l?'Ahead':r.w<r.l?'Behind':'Even'} ${r.w}–${r.l}</div>
+        <div class="s">THP ${d>=0?'+':'−'}${fmt(Math.abs(d))}</div><div class="s">Alli. power ${da>=0?'+':'−'}${fmt(Math.abs(da))}</div>
+        <div class="wl"><i style="width:${r.w/t2*100}%;background:var(--good)"></i><i style="width:${r.l/t2*100}%;background:var(--bad)"></i></div></div>`}).join('')}</div>
+      <p class="note">Record = how many of the ${STATS.length} stats below #${me} leads. Servers ordered by top-200 THP.</p></div>
+    <div class="card"><h2>Full breakdown</h2><div class="tw"><table class="gm">
+      <thead>${head}</thead><tbody>${rows}${recRow}</tbody></table></div>
+      <p class="note">Each cell shows that server's value, and underneath, #${me}'s lead (green) or deficit (red) against it. "Rank" is where #${me} places among all ${S.length} servers.${MOB?' Swipe the table sideways to see every server.':''}</p></div>`;
+  $('#v-group').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{gv.s=c.dataset.s;renderGroup();});
+}
+
+renderServers(); renderAlliances(); renderSvs(); renderGroup();
 }).catch(e=>{document.querySelector('main').textContent='Could not load data: '+e});
 </script>
 </body>
