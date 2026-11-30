@@ -105,6 +105,7 @@ td.n .sub{margin-left:auto}
   table{font-size:13px}
   .wide{grid-column:1/-1}
   .rec{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #v-group .vs{grid-template-columns:1fr!important}#v-group .vs>div{display:block}#v-group .vs>div select{width:100%}#v-group .vs label{margin-bottom:4px}
   .rec .tile .v{font-size:15px}
   .gm td:first-child{white-space:normal;min-width:118px;max-width:118px;font-size:12px;line-height:1.25}
   .hh td:first-child{white-space:normal;font-size:12px;line-height:1.25}
@@ -378,8 +379,11 @@ function renderSvs(){
 }
 
 // ---------- GROUPING: one server vs every other server ----------
-const gv = {s: HOME};
-function renderGroup(){
+const gv = {mode:'server', s: HOME, as: HOME, a: HOME_TAG, rk: 1};
+const modeSeg = () => `<div class="row"><div class="seg" id="gmode"><button data-g="server" class="${gv.mode==='server'?'on':''}">Server</button><button data-g="alliance" class="${gv.mode==='alliance'?'on':''}">Alliance</button></div></div>`;
+function wireMode(){ $('#gmode').querySelectorAll('button').forEach(b=>b.onclick=()=>{gv.mode=b.dataset.g;renderGroup();}); }
+function renderGroup(){ if (gv.mode==='alliance') return renderGroupAlliance(); renderGroupServer(); }
+function renderGroupServer(){
   const me = gv.s, others = S.filter(s=>s!==me);
   const br = (s,a,b) => sum(P[s].slice(a,b).map(p=>p.h));
   const STATS = [
@@ -413,7 +417,7 @@ function renderGroup(){
   const totW = sum(others.map(o=>rec[o].w)), totL = sum(others.map(o=>rec[o].l));
   const beat = others.filter(o=>rec[o].w>rec[o].l).length;
   const r200 = rankOf(s=>ST[s].thp200), rAp = rankOf(s=>ST[s].apow);
-  $('#v-group').innerHTML = `
+  $('#v-group').innerHTML = `${modeSeg()}
     <div class="chips">${S.map(s=>`<button class="chip${s===me?' on':''}" data-s="${s}">#${s}</button>`).join('')}</div>
     <div class="tiles">
       <div class="tile"><div class="k">#${me} ahead of</div><div class="v">${beat} of ${others.length}</div><div class="s">servers, on most of the ${STATS.length} stats</div></div>
@@ -432,6 +436,77 @@ function renderGroup(){
       <thead>${head}</thead><tbody>${rows}${recRow}</tbody></table></div>
       <p class="note">Each cell shows that server's value, and underneath, #${me}'s lead (green) or deficit (red) against it. "Rank" is where #${me} places among all ${S.length} servers.${MOB?' Swipe the table sideways to see every server.':''}</p></div>`;
   $('#v-group').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{gv.s=c.dataset.s;renderGroup();});
+  wireMode();
+}
+
+// Alliance mode: chosen alliance vs the alliance at rank N (by power) on every other server
+function renderGroupAlliance(){
+  const ms = gv.as, me = gv.a, N = gv.rk;
+  const others = S.filter(s=>s!==ms);
+  const opp = Object.fromEntries(others.map(s=>[s, A[s][N-1]]));          // {t,p,k} or undefined
+  const mem = (s,t) => P[s].filter(p=>p.a===t).sort((x,y)=>y.h-x.h);
+  const ent = [{s:ms, t:me, info:A[ms].find(x=>x.t===me)}].concat(others.filter(s=>opp[s]).map(s=>({s, t:opp[s].t, info:opp[s]})));
+  const M = Object.fromEntries(ent.map(e=>[e.s+'|'+e.t, mem(e.s,e.t)]));
+  const top = (arr,a,b) => sum(arr.slice(a,b).map(p=>p.h));
+  const kn = arr => arr.filter(p=>p.k!=null).map(p=>p.k);
+  const STATS = [
+    ['Alliance power', e=>e.info&&e.info.p],
+    ['Alliance kills', e=>e.info&&e.info.k],
+    ['Members in server top 200', e=>M[e.s+'|'+e.t].length, String],
+    ['Total THP (those members)', e=>top(M[e.s+'|'+e.t])],
+    ['Average THP', e=>{const a=M[e.s+'|'+e.t];return a.length?top(a)/a.length:null}],
+    ['Strongest player THP', e=>{const a=M[e.s+'|'+e.t];return a[0]?a[0].h:null}],
+    ['Top 5 THP', e=>top(M[e.s+'|'+e.t],0,5)],
+    ['Top 10 THP', e=>top(M[e.s+'|'+e.t],0,10)],
+    ['Top 20 THP', e=>top(M[e.s+'|'+e.t],0,20)],
+    ['Top 30 THP', e=>top(M[e.s+'|'+e.t],0,30)],
+    ['Players ≥ 300M THP', e=>M[e.s+'|'+e.t].filter(p=>p.h>=300e6).length, String],
+    ['Players ≥ 250M THP', e=>M[e.s+'|'+e.t].filter(p=>p.h>=250e6).length, String],
+    ['Players ≥ 200M THP', e=>M[e.s+'|'+e.t].filter(p=>p.h>=200e6).length, String],
+    ['Top killer', e=>{const k=kn(M[e.s+'|'+e.t]);return k.length?Math.max(...k):null}],
+  ];
+  const mine = ent[0], opps = ent.slice(1).sort((x,y)=>(y.info.p||0)-(x.info.p||0));
+  const rec = new Map(opps.map(o=>{let w=0,l=0;STATS.forEach(([,g])=>{const a=g(mine),b=g(o);if(a==null||b==null)return;if(a>b)w++;else if(a<b)l++;});return [o,{w,l}]}));
+  // line-by-line wins vs each opponent
+  const lbl = o => {const a=M[mine.s+'|'+mine.t], b=M[o.s+'|'+o.t]; let w=0,l=0; for(let i=0;i<Math.min(a.length,b.length);i++){if(a[i].h>b[i].h)w++;else if(a[i].h<b[i].h)l++;} return {w,l};};
+  const rankOf = g => 1 + ent.filter(e=>(g(e)??-1)>(g(mine)??-1)).length;
+  const head = `<tr><th>Stat</th><th class="me">${esc(me)}<div class="mut" style="font-weight:400">#${ms}</div></th><th>Rank</th>${opps.map(o=>`<th>${esc(o.t)}<div class="mut" style="font-weight:400">#${o.s}</div></th>`).join('')}</tr>`;
+  const rows = STATS.map(([l,g,f=fmt])=>{
+    const v=g(mine), r=rankOf(g);
+    return `<tr><td>${l}</td><td class="me"><b>${v==null?'—':f(v)}</b></td><td class="${r===1?'pos':r>=Math.ceil(ent.length*0.75)?'neg':'mut'}">${r} of ${ent.length}</td>${opps.map(o=>{const ov=g(o);const d=(v==null||ov==null)?null:v-ov;
+      return `<td>${ov==null?'—':f(ov)}${d==null?'':`<div class="dv ${d>0?'pos':d<0?'neg':'mut'}">${d>0?'+':d<0?'−':'±'}${f===String?Math.abs(d):fmt(Math.abs(d))}</div>`}</td>`}).join('')}</tr>`;
+  }).join('');
+  const lbRow = `<tr><td>Line-by-line THP wins</td><td class="me"></td><td></td>${opps.map(o=>{const x=lbl(o);return `<td class="${x.w>x.l?'pos':x.w<x.l?'neg':'mut'}">${x.w}–${x.l}</td>`}).join('')}</tr>`;
+  const recRow = `<tr class="tot"><td>Stats won</td><td class="me"></td><td></td>${opps.map(o=>{const r=rec.get(o);return `<td class="${r.w>r.l?'pos':r.w<r.l?'neg':'mut'}">${r.w}–${r.l}</td>`}).join('')}</tr>`;
+  const totW=sum(opps.map(o=>rec.get(o).w)), totL=sum(opps.map(o=>rec.get(o).l)), beat=opps.filter(o=>rec.get(o).w>rec.get(o).l).length;
+  const myRank = A[ms].findIndex(x=>x.t===me)+1;
+  const rPow = rankOf(STATS[0][1]), rThp = rankOf(STATS[3][1]);
+  $('#v-group').innerHTML = `${modeSeg()}
+    <div class="card"><div class="vs" style="grid-template-columns:1fr 1fr 1fr">
+      <div><label>Your server</label><select id="gas">${serverOpts(ms)}</select></div>
+      <div><label>Your alliance</label><select id="gaa">${A[ms].slice(0,10).map((a,i)=>`<option value="${esc(a.t)}"${a.t===me?' selected':''}>${i+1}. ${esc(a.t)}</option>`).join('')}</select></div>
+      <div><label>Compare to rank</label><select id="grk">${Array.from({length:10},(_,i)=>`<option value="${i+1}"${i+1===N?' selected':''}>#${i+1} alliance on each server</option>`).join('')}</select></div>
+    </div></div>
+    <div class="tiles">
+      <div class="tile"><div class="k">${esc(me)} ahead of</div><div class="v">${beat} of ${opps.length}</div><div class="s">#${N} alliances, on most stats</div></div>
+      <div class="tile"><div class="k">Stats won overall</div><div class="v ${totW>=totL?'pos':'neg'}">${totW}–${totL}</div><div class="s">across all ${opps.length} match-ups</div></div>
+      <div class="tile"><div class="k">Alliance power rank</div><div class="v">#${rPow} of ${ent.length}</div><div class="s">${esc(me)} is #${myRank} on #${ms}</div></div>
+      <div class="tile"><div class="k">Member THP rank</div><div class="v">#${rThp} of ${ent.length}</div><div class="s">${fmt(STATS[3][1](mine))} in top-200 members</div></div>
+    </div>
+    <div class="card"><h2>${esc(me)} against each #${N} alliance</h2>
+      <div class="rec">${opps.map(o=>{const r=rec.get(o),t2=r.w+r.l||1,dp=(mine.info&&mine.info.p||0)-(o.info.p||0),dt=STATS[3][1](mine)-STATS[3][1](o);return `<div class="tile">
+        <div class="k">vs ${esc(o.t)} · #${o.s}</div>
+        <div class="v ${r.w>r.l?'pos':r.w<r.l?'neg':''}">${r.w>r.l?'Ahead':r.w<r.l?'Behind':'Even'} ${r.w}–${r.l}</div>
+        <div class="s">Power ${dp>=0?'+':'−'}${fmt(Math.abs(dp))}</div><div class="s">Member THP ${dt>=0?'+':'−'}${fmt(Math.abs(dt))}</div>
+        <div class="wl"><i style="width:${r.w/t2*100}%;background:var(--good)"></i><i style="width:${r.l/t2*100}%;background:var(--bad)"></i></div></div>`}).join('')}</div>
+      <p class="note">Opponents are the #${N} alliance by power on each other server. Record = how many of the ${STATS.length} stats ${esc(me)} leads.</p></div>
+    <div class="card"><h2>Full breakdown</h2><div class="tw"><table class="gm">
+      <thead>${head}</thead><tbody>${rows}${lbRow}${recRow}</tbody></table></div>
+      <p class="note">Each cell shows that alliance's value, and underneath, ${esc(me)}'s lead (green) or deficit (red). THP stats only count members in their server's top-200 list. "Line-by-line" pairs players strongest to weakest.${MOB?' Swipe the table sideways to see every alliance.':''}</p></div>`;
+  $('#gas').onchange=e=>{gv.as=e.target.value;gv.a=A[gv.as][0].t;renderGroup();};
+  $('#gaa').onchange=e=>{gv.a=e.target.value;renderGroup();};
+  $('#grk').onchange=e=>{gv.rk=+e.target.value;renderGroup();};
+  wireMode();
 }
 
 renderServers(); renderAlliances(); renderSvs(); renderGroup();
