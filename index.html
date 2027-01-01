@@ -138,7 +138,6 @@ td.n .sub{margin-left:auto}
   <section id="v-group" class="hidden"></section>
   <section id="v-faction" class="hidden"></section>
 </main>
-<footer id="foot"></footer>
 <script>
 fetch('data.json').then(r=>r.json()).then(D=>{
 const S = D.servers, P = D.players, A = D.alliances;
@@ -156,7 +155,7 @@ MQ.addEventListener('change', e => { MOB = e.matches; renderServers(); renderAll
 const dp = d => MOB ? Math.min(d,1) : d;
 
 $('#upd').textContent = 'Data: ' + D.updated;
-$('#foot').innerHTML = `Source: lastrank.fun server rankings (top ~200 by Total Hero Power per server), pulled ${D.updated}. Values are rounded to 0.1M by the source. Kills and Power show "—" when the source doesn't publish them for that player. Strongest hero isn't published by the source, so it isn't shown.`;
+
 
 // ---------- tabs ----------
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
@@ -196,7 +195,11 @@ function renderServers(){
       <div class="tile"><div class="k">Players ≥ 250M THP</div><div class="v">${st.over250}</div><div class="s">${st.over200} at ≥ 200M</div></div>
       <div class="tile"><div class="k">Top alliance</div><div class="v">${esc(st.topA.t)}</div><div class="s">${fmt(st.topA.p)} power · ${fmt(st.topA.k)} kills</div></div>
     </div>
-    <div class="card">
+    <div class="card"><h2>Top alliances on #${sv.s}</h2><div class="tw"><table>
+      <thead><tr><th>#</th><th>Alliance</th><th class="n">Power</th><th class="hm"></th><th class="n">Kills</th><th class="n">In top ${st.n}</th><th class="n hm">Their THP</th></tr></thead>
+      <tbody>${A[sv.s].slice(0,10).map((a,i)=>{const m=P[sv.s].filter(p=>p.a===a.t);return `<tr><td class="rk">${i+1}</td><td>${tag(a.t, sv.s)}</td><td class="n">${fmt(a.p,dp(2))}</td><td class="hm"><div class="bar"><i style="width:${(a.p/A[sv.s][0].p*100).toFixed(1)}%"></i></div></td><td class="n">${fmt(a.k)}</td><td class="n">${m.length}</td><td class="n hm">${fmt(sum(m.map(p=>p.h)))}</td></tr>`}).join('')}</tbody>
+    </table></div></div>
+    <div class="card"><h2>Top ${st.n} players on #${sv.s}</h2>
       <div class="row">
         <input type="search" id="sq" placeholder="Search player…" value="${esc(sv.q)}">
         <select id="sal"><option value="all">All alliances</option>${topTags.concat(tags.filter(t=>!topTags.includes(t))).map(t=>`<option${t===sv.al?' selected':''}>${esc(t)}</option>`).join('')}</select>
@@ -205,12 +208,8 @@ function renderServers(){
         <thead><tr><th>#</th><th>Player</th><th class="hm">Alliance</th>${th('h','THP')}${th('k','Kills')}${th('p','Power')}<th class="hm">Role</th></tr></thead>
         <tbody>${rows.map(p=>`<tr><td class="rk">${p.rk}</td><td class="nm" title="${esc(p.n)}">${esc(p.n)}<div class="sub">${esc(p.a)}${p.r?' · '+p.r:''}</div></td><td class="hm">${tag(p.a, sv.s)}</td><td class="n" title="${full(p.h)}">${fmt(p.h,dp(2))}</td><td class="n" title="${full(p.k)}">${fmt(p.k)}</td><td class="n" title="${full(p.p)}">${fmt(p.p)}</td><td class="mut hm">${p.r||'—'}${p.lv?' · '+p.lv:''}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">No players match.</td></tr>'}</tbody>
       </table></div>
-      <p class="note"># = rank by THP on the server. Hover/tap a number for the exact value.</p>
-    </div>
-    <div class="card"><h2>Top alliances on #${sv.s}</h2><div class="tw"><table>
-      <thead><tr><th>#</th><th>Alliance</th><th class="n">Power</th><th class="hm"></th><th class="n">Kills</th><th class="n">In top ${st.n}</th><th class="n hm">Their THP</th></tr></thead>
-      <tbody>${A[sv.s].slice(0,10).map((a,i)=>{const m=P[sv.s].filter(p=>p.a===a.t);return `<tr><td class="rk">${i+1}</td><td>${tag(a.t, sv.s)}</td><td class="n">${fmt(a.p,dp(2))}</td><td class="hm"><div class="bar"><i style="width:${(a.p/A[sv.s][0].p*100).toFixed(1)}%"></i></div></td><td class="n">${fmt(a.k)}</td><td class="n">${m.length}</td><td class="n hm">${fmt(sum(m.map(p=>p.h)))}</td></tr>`}).join('')}</tbody>
-    </table></div></div>`;
+      <p class="note"># = rank by THP on the server.</p>
+    </div>`;
   $('#v-servers').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{sv.s=c.dataset.s;sv.al='all';sv.q='';renderServers();});
   $('#sal').onchange=e=>{sv.al=e.target.value;renderServers();};
   const q=$('#sq'); q.oninput=e=>{sv.q=e.target.value;renderServers();const n=$('#sq');n.focus();n.setSelectionRange(n.value.length,n.value.length);};
