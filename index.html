@@ -85,11 +85,12 @@ footer{max-width:1100px;margin:0 auto;padding:8px 16px 40px;color:var(--muted);f
 .hidden{display:none}
 .sub{display:none;color:var(--muted);font-size:12px;font-weight:400;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34vw}
 td.n .sub{margin-left:auto}
+.sub.al{display:block}
 .sh{display:none}
 @media (max-width:600px){
   main{padding:10px}
   .top{padding:10px 12px 4px}.logo{font-size:16px}
-  nav{padding:0 4px;gap:0}nav button{padding:12px 4px;font-size:13px;flex:1}
+  nav{padding:0 4px;gap:0;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav button{padding:12px 9px;font-size:13px;flex:1 0 auto}
   .lg{display:none}.sh{display:inline}
   .chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -10px 12px;padding:0 10px 2px;scrollbar-width:none}
   .chips::-webkit-scrollbar{display:none}
@@ -104,6 +105,7 @@ td.n .sub{margin-left:auto}
   td.nm{max-width:118px;overflow:hidden;text-overflow:ellipsis}
   table{font-size:13px}
   .wide{grid-column:1/-1}
+  #v-faction .vs>div{display:block}#v-faction .vs>div>div{display:flex!important;flex-wrap:wrap;gap:6px}#v-faction .chip{padding:6px 10px}
   .rec{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   #v-group .vs{grid-template-columns:1fr!important}#v-group .vs>div{display:block}#v-group .vs>div select{width:100%}#v-group .vs label{margin-bottom:4px}
   .rec .tile .v{font-size:15px}
@@ -126,6 +128,7 @@ td.n .sub{margin-left:auto}
     <button data-v="alliances"><span class="lg">Alliance vs Alliance</span><span class="sh">Alliances</span></button>
     <button data-v="svs"><span class="lg">Server vs Server</span><span class="sh">Servers VS</span></button>
     <button data-v="group">Grouping</button>
+    <button data-v="faction">Factions</button>
   </nav>
 </header>
 <main>
@@ -133,6 +136,7 @@ td.n .sub{margin-left:auto}
   <section id="v-alliances" class="hidden"></section>
   <section id="v-svs" class="hidden"></section>
   <section id="v-group" class="hidden"></section>
+  <section id="v-faction" class="hidden"></section>
 </main>
 <footer id="foot"></footer>
 <script>
@@ -148,16 +152,16 @@ const diffCell = (d, dd=1) => d==null ? '<td class="d mut">—</td>' : `<td clas
 const tag = (t, s) => `<span class="tag${s===HOME&&t===HOME_TAG?' me':''}">${esc(t)}</span>`;
 const METRICS = {h:'THP', k:'Kills', p:'Power'};
 const MQ = matchMedia('(max-width:600px)'); let MOB = MQ.matches;
-MQ.addEventListener('change', e => { MOB = e.matches; renderServers(); renderAlliances(); renderSvs(); renderGroup(); });
+MQ.addEventListener('change', e => { MOB = e.matches; renderServers(); renderAlliances(); renderSvs(); renderGroup(); renderFaction(); });
 const dp = d => MOB ? Math.min(d,1) : d;
 
 $('#upd').textContent = 'Data: ' + D.updated;
-$('#foot').innerHTML = `Source: lastrank.fun server rankings (top ~200 by Total Hero Power per server), pulled ${D.updated}. Kills and Power show "—" when a player is outside that server's kills/power leaderboard on the source. Strongest hero isn't published by the source, so it isn't shown.`;
+$('#foot').innerHTML = `Source: lastrank.fun server rankings (top ~200 by Total Hero Power per server), pulled ${D.updated}. Values are rounded to 0.1M by the source. Kills and Power show "—" when the source doesn't publish them for that player. Strongest hero isn't published by the source, so it isn't shown.`;
 
 // ---------- tabs ----------
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x===b));
-  ['servers','alliances','svs','group'].forEach(v => $('#v-'+v).classList.toggle('hidden', v!==b.dataset.v));
+  ['servers','alliances','svs','group','faction'].forEach(v => $('#v-'+v).classList.toggle('hidden', v!==b.dataset.v));
   window.scrollTo(0,0);
 });
 
@@ -315,7 +319,7 @@ function lineChart(id, A, B, la, lb, key, title){
   const st=niceStep(max-min, MOB?4:5);
   for(let v=Math.ceil(min/st)*st; v<=max; v+=st) grid+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#2a313c"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" fill="#8d97a5" font-size="11">${fmt(v,0)}</text>`;
   const xs=niceStep(n, MOB?4:7), xt=[1]; for(let r=xs;r<=n;r+=xs) if(r>1) xt.push(r);
-  xt.forEach(r=>grid+=`<text x="${x(r-1)}" y="${H-8}" text-anchor="middle" fill="#8d97a5" font-size="11">${r}</text>`);
+  xt.forEach(r=>{const xx=x(r-1);grid+=`<text x="${xx}" y="${H-8}" text-anchor="${xx>W-pr-16?'end':'middle'}" fill="#8d97a5" font-size="11">${r}</text>`});
   const dot=(arr,c)=>n<=40?arr.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p[key])}" r="2.5" fill="${c}"/>`).join(''):'';
   return `<div class="legend"><span><i class="sw" style="background:var(--a)"></i>${esc(la)}</span><span><i class="sw" style="background:var(--b)"></i>${esc(lb)}</span><span>${esc(title)} by player rank</span></div>
   <div class="chart" id="${id}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)} by rank, ${esc(la)} vs ${esc(lb)}">${grid}
@@ -335,7 +339,7 @@ function wireChart(id, A, B, la, lb, key){
     cx.setAttribute('x1',xx);cx.setAttribute('x2',xx);cx.setAttribute('visibility','visible');
     [['.da',ya[i]],['.db',yb[i]]].forEach(([s,p])=>{const c=box.querySelector(s);if(p){c.setAttribute('cx',xx);c.setAttribute('cy',y(p[key]));c.setAttribute('visibility','visible')}else c.setAttribute('visibility','hidden')});
     const d=(ya[i]&&yb[i])?ya[i][key]-yb[i][key]:null;
-    tip.innerHTML=`<b>Rank ${i+1}</b><br><i class="sw" style="background:var(--a)"></i>${esc(la)}: ${ya[i]?fmt(ya[i][key],2)+' · '+esc(ya[i].n):'—'}<br><i class="sw" style="background:var(--b)"></i>${esc(lb)}: ${yb[i]?fmt(yb[i][key],2)+' · '+esc(yb[i].n):'—'}${d!=null?`<br>Diff: <span class="${d>=0?'pos':'neg'}">${d>=0?'+':'−'}${fmt(Math.abs(d),2)}</span>`:''}`;
+    tip.innerHTML=`<b>Rank ${i+1}</b><br><i class="sw" style="background:var(--a)"></i>${esc(la)}: ${ya[i]?fmt(ya[i][key],2)+' · '+esc(ya[i].n)+(ya[i].s?' #'+ya[i].s:''):'—'}<br><i class="sw" style="background:var(--b)"></i>${esc(lb)}: ${yb[i]?fmt(yb[i][key],2)+' · '+esc(yb[i].n)+(yb[i].s?' #'+yb[i].s:''):'—'}${d!=null?`<br>Diff: <span class="${d>=0?'pos':'neg'}">${d>=0?'+':'−'}${fmt(Math.abs(d),2)}</span>`:''}`;
     tip.style.display='block';
     const px=(xx/W)*r.width; tip.style.left=Math.max(4,Math.min(px+12, r.width-tip.offsetWidth-4))+'px'; tip.style.top='8px';
   };
@@ -509,7 +513,94 @@ function renderGroupAlliance(){
   wireMode();
 }
 
-renderServers(); renderAlliances(); renderSvs(); renderGroup();
+// ---------- FACTION vs FACTION ----------
+const FACTIONS = { us: {name:'Our faction', servers:['776','714','755','780']}, them: {name:'Enemy faction', servers:['759','717','683','747']} };
+const fv = {m:'h'};
+function renderFaction(){
+  const U = FACTIONS.us, E = FACTIONS.them, m = fv.m;
+  const pool = f => f.servers.flatMap(s=>P[s].map(p=>({...p, s}))).sort((x,y)=>(y[m]??-1)-(x[m]??-1));
+  const byH = f => f.servers.flatMap(s=>P[s].map(p=>({...p, s}))).sort((x,y)=>y.h-x.h);
+  const HU = byH(U), HE = byH(E);
+  const alli = f => f.servers.flatMap(s=>A[s].slice(0,10).map(a=>({...a, s})));
+  const AU = alli(U).sort((x,y)=>(y.p||0)-(x.p||0)), AE = alli(E).sort((x,y)=>(y.p||0)-(x.p||0));
+  const ss = (f,g) => sum(f.servers.map(g));
+  const top = (arr,n) => sum(arr.slice(0,n).map(p=>p.h));
+  const cnt = (arr,v) => arr.filter(p=>p.h>=v).length;
+  const I = String;
+  const STATS = [
+    ['Total THP (top 200 × 4 servers)', top(HU), top(HE)],
+    ['Faction top 10 players THP', top(HU,10), top(HE,10)],
+    ['Faction top 50 players THP', top(HU,50), top(HE,50)],
+    ['Faction top 100 players THP', top(HU,100), top(HE,100)],
+    ['Faction top 400 players THP', top(HU,400), top(HE,400)],
+    ['Average THP', top(HU)/HU.length, top(HE)/HE.length],
+    ['Strongest player THP', HU[0].h, HE[0].h],
+    ['Players ≥ 300M THP', cnt(HU,300e6), cnt(HE,300e6), I],
+    ['Players ≥ 250M THP', cnt(HU,250e6), cnt(HE,250e6), I],
+    ['Players ≥ 200M THP', cnt(HU,200e6), cnt(HE,200e6), I],
+    ['Top 10 alliances power (per server, summed)', sum(AU.map(a=>a.p)), sum(AE.map(a=>a.p))],
+    ['Top 10 alliances kills (per server, summed)', sum(AU.map(a=>a.k)), sum(AE.map(a=>a.k))],
+    ['#1 alliances power (summed)', ss(U,s=>A[s][0].p), ss(E,s=>A[s][0].p)],
+    ['Top 3 alliances power (summed)', ss(U,s=>sum(A[s].slice(0,3).map(a=>a.p))), ss(E,s=>sum(A[s].slice(0,3).map(a=>a.p)))],
+    ['Faction top 20 alliances power', sum(AU.slice(0,20).map(a=>a.p)), sum(AE.slice(0,20).map(a=>a.p))],
+  ];
+  let w=0,l=0; STATS.forEach(([,a,b])=>{if(a>b)w++;else if(a<b)l++;});
+  const hh = STATS.map(([lab,a,b,f=fmt])=>`<tr><td>${lab}</td><td class="n">${f(a)}</td>${diffCell(a-b)}<td class="n">${f(b)}</td></tr>`).join('');
+  // server match-ups: strongest vs strongest by top-200 THP
+  const rank = f => [...f.servers].sort((x,y)=>ST[y].thp200-ST[x].thp200);
+  const RU = rank(U), RE = rank(E);
+  const mu = RU.map((s,i)=>{const o=RE[i], d=ST[s].thp200-ST[o].thp200, da=ST[s].apow-ST[o].apow;
+    return `<tr><td class="rk">${i+1}</td><td><b>#${s}</b><div class="sub al">${esc(ST[s].topA.t)}</div></td><td class="n">${fmt(ST[s].thp200)}<div class="sub al">${fmt(ST[s].apow)} alli.</div></td>${diffCell(d)}<td>${fmt(ST[o].thp200)}<div class="sub al">${fmt(ST[o].apow)} alli.</div></td><td><b>#${o}</b><div class="sub al">${esc(ST[o].topA.t)}</div></td></tr>`}).join('');
+  // servers in each faction
+  const srvRows = f => f.servers.map(s=>`<tr><td><b>#${s}</b></td><td class="n">${fmt(ST[s].thp200)}</td><td class="n">${fmt(ST[s].thp10)}</td><td class="n">${ST[s].over250}</td><td class="n">${fmt(ST[s].apow)}</td><td>${tag(ST[s].topA.t,s)}</td></tr>`).join('');
+  // alliance line-by-line
+  const n = Math.max(AU.length, AE.length); let arows='';
+  for(let i=0;i<20&&i<n;i++){const a=AU[i],b=AE[i];arows+=`<tr><td class="rk">${i+1}</td><td class="hm">${a?tag(a.t,a.s)+' <span class="mut">#'+a.s+'</span>':''}</td><td class="n">${a?fmt(a.p,dp(2)):''}<div class="sub">${a?esc(a.t)+' · #'+a.s:''}</div></td>${diffCell(a&&b?a.p-b.p:null,2)}<td>${b?fmt(b.p,dp(2)):''}<div class="sub">${b?esc(b.t)+' · #'+b.s:''}</div></td><td class="hm">${b?tag(b.t,b.s)+' <span class="mut">#'+b.s+'</span>':''}</td></tr>`;}
+  // player line-by-line by chosen metric
+  const LU = pool(U), LE = pool(E); let prows='';
+  for(let i=0;i<30;i++){const a=LU[i],b=LE[i];const d=(a&&b&&a[m]!=null&&b[m]!=null)?a[m]-b[m]:null;
+    prows+=`<tr><td class="rk">${i+1}</td><td class="nm hm">${a?esc(a.n)+' '+tag(a.a,a.s):''}</td><td class="n">${a&&a[m]!=null?fmt(a[m],dp(2)):'—'}<div class="sub">${a?esc(a.n)+' · '+esc(a.a)+' #'+a.s:''}</div></td>${diffCell(d,2)}<td>${b&&b[m]!=null?fmt(b[m],dp(2)):'—'}<div class="sub">${b?esc(b.n)+' · '+esc(b.a)+' #'+b.s:''}</div></td><td class="nm hm">${b?tag(b.a,b.s)+' '+esc(b.n):''}</td></tr>`;}
+  const d200 = top(HU)-top(HE);
+  $('#v-faction').innerHTML = `
+    <div class="card"><div class="vs">
+      <div class="side-a"><label>${U.name}</label><div class="chips" style="margin:0">${U.servers.map(s=>`<span class="chip on" style="cursor:default">#${s}</span>`).join('')}</div></div>
+      <div class="mid">VS</div>
+      <div class="side-b"><label>${E.name}</label><div class="chips" style="margin:0">${E.servers.map(s=>`<span class="chip" style="cursor:default">#${s}</span>`).join('')}</div></div>
+    </div></div>
+    <div class="tiles">
+      <div class="tile"><div class="k">Stats won</div><div class="v ${w>=l?'pos':'neg'}">${w}–${l}</div><div class="s">of ${STATS.length} head-to-head stats</div></div>
+      <div class="tile"><div class="k">Total THP gap</div><div class="v ${d200>=0?'pos':'neg'}">${d200>=0?'+':'−'}${fmt(Math.abs(d200))}</div><div class="s">${fmt(top(HU))} vs ${fmt(top(HE))}</div></div>
+      <div class="tile"><div class="k">Players ≥ 250M</div><div class="v">${cnt(HU,250e6)} <span class="mut" style="font-size:14px">vs</span> ${cnt(HE,250e6)}</div><div class="s">strongest: ${fmt(HU[0].h)} vs ${fmt(HE[0].h)}</div></div>
+      <div class="tile"><div class="k">Top 10 alliances power</div><div class="v">${fmt(sum(AU.map(a=>a.p)))}</div><div class="s">vs ${fmt(sum(AE.map(a=>a.p)))} enemy</div></div>
+    </div>
+    <div class="card"><h2>Head to head</h2><div class="tw"><table class="cmp hh">
+      <thead><tr><th>Stat</th><th class="n ca">${MOB?'Ours':U.name}</th><th style="text-align:center">${MOB?'Diff':'Diff (Ours − Enemy)'}</th><th class="n cb">${MOB?'Enemy':E.name}</th></tr></thead>
+      <tbody>${hh}</tbody></table></div>
+      <p class="note">Each faction pools the top ~200 THP players of its 4 servers. "Faction top N" ranks all of those players together.</p></div>
+    <div class="card">${lineChart('lc-fac', HU, HE, U.name, E.name, 'h', 'THP')}
+      <p class="note">Every player in each faction's pool, strongest to weakest.</p></div>
+    <div class="card"><h2>Server match-ups</h2><div class="tw"><table class="cmp">
+      <thead><tr><th>#</th><th class="ca">Ours</th><th class="n ca">Top 200 THP</th><th style="text-align:center">Diff</th><th class="cb">Top 200 THP</th><th class="cb">Enemy</th></tr></thead>
+      <tbody>${mu}</tbody></table></div>
+      <p class="note">Each faction's servers ordered strongest to weakest by top-200 THP and paired up. Small text: top alliance and top-10 alliance power.</p></div>
+    <div class="card"><h2>Top alliances · line by line</h2><div class="tw"><table class="cmp">
+      <thead><tr><th>#</th><th class="ca hm">Ours</th><th class="n ca">Power</th><th style="text-align:center">Diff</th><th class="cb">Power</th><th class="cb hm">Enemy</th></tr></thead>
+      <tbody>${arows}</tbody></table></div>
+      <p class="note">The top-10 alliances of every server in each faction, ranked together by alliance power (top 20 shown).</p></div>
+    <div class="card"><h2>Top players · line by line</h2>
+      <div class="row"><span class="mut">Compare by</span><div class="seg" id="fseg">${Object.entries(METRICS).map(([k,lb])=>`<button data-m="${k}" class="${k===m?'on':''}">${lb}</button>`).join('')}</div></div>
+      <div class="tw"><table class="cmp">
+      <thead><tr><th>#</th><th class="ca hm">Ours</th><th class="n ca">${METRICS[m]}</th><th style="text-align:center">Diff</th><th class="cb">${METRICS[m]}</th><th class="cb hm">Enemy</th></tr></thead>
+      <tbody>${prows}</tbody></table></div>
+      <p class="note">Top 30 players of each faction by the chosen stat.</p></div>
+    <div class="card"><h2>Servers in each faction</h2><div class="tw"><table>
+      <thead><tr><th>Server</th><th class="n">Top 200 THP</th><th class="n">Top 10 THP</th><th class="n">≥250M</th><th class="n">Top-10 alli. power</th><th>Top alliance</th></tr></thead>
+      <tbody><tr><td colspan="6" class="ca" style="color:var(--a);font-weight:700">${U.name}</td></tr>${srvRows(U)}<tr><td colspan="6" style="color:var(--b);font-weight:700">${E.name}</td></tr>${srvRows(E)}</tbody></table></div></div>`;
+  wireChart('lc-fac', HU, HE, U.name, E.name, 'h');
+  $('#fseg').querySelectorAll('button').forEach(b=>b.onclick=()=>{fv.m=b.dataset.m;renderFaction();});
+}
+
+renderServers(); renderAlliances(); renderSvs(); renderGroup(); renderFaction();
 }).catch(e=>{document.querySelector('main').textContent='Could not load data: '+e});
 </script>
 </body>
